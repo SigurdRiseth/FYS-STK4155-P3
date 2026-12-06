@@ -49,6 +49,23 @@ def balanced_class_weights(y: NDArray) -> tuple[NDArray, NDArray[np.float64]]:
     return classes, len(y) / (len(classes) * counts)
 
 
+def balanced_sample_weights(y: NDArray) -> NDArray[np.float64]:
+    """Weight of each sample: the balanced weight of its class, see ``balanced_class_weights``.
+
+    For models that take per-sample weights but no class weights, such as XGBoost, so
+    that every model is trained with the same weighting.
+
+    Args:
+        y: Class labels, shape (n_samples,).
+
+    Returns:
+        The weight of each sample, shape (n_samples,).
+    """
+    y = np.asarray(y).ravel()
+    classes, weights = balanced_class_weights(y)
+    return weights[np.searchsorted(classes, y)]
+
+
 class NeuralNetworkClassifier:
     """Binary or multiclass classifier built on a feed-forward neural network.
 

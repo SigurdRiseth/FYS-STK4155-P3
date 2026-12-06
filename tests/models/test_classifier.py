@@ -10,10 +10,14 @@ from collections.abc import Callable
 
 import numpy as np
 import pytest
-from sklearn.utils.class_weight import compute_class_weight
+from sklearn.utils.class_weight import compute_class_weight, compute_sample_weight
 
 from fys_stk4155_p3.metrics import recall_score
-from fys_stk4155_p3.models.classifier import NeuralNetworkClassifier, balanced_class_weights
+from fys_stk4155_p3.models.classifier import (
+    NeuralNetworkClassifier,
+    balanced_class_weights,
+    balanced_sample_weights,
+)
 from fys_stk4155_p3.models.logistic import LogisticRegression
 from fys_stk4155_p3.nn.layers import Dense
 from fys_stk4155_p3.optimization.optimizers import Adam, Plain
@@ -94,6 +98,12 @@ def test_balanced_weights_match_scikit_learn(make_data: MakeData) -> None:
     np.testing.assert_allclose(weights, compute_class_weight("balanced", classes=classes, y=y))
     # Weights average to one over the samples, keeping the loss on the same scale
     np.testing.assert_allclose(np.mean(weights[np.searchsorted(classes, y)]), 1.0)
+
+
+@pytest.mark.parametrize("make_data", [make_imbalanced, make_three_classes, make_xor])
+def test_balanced_sample_weights_match_scikit_learn(make_data: MakeData) -> None:
+    _, y = make_data()
+    np.testing.assert_allclose(balanced_sample_weights(y), compute_sample_weight("balanced", y))
 
 
 def test_class_weight_equals_explicit_sample_weight() -> None:
