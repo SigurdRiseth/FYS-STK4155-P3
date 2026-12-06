@@ -11,7 +11,7 @@ import pytest
 from numpy.typing import NDArray
 from sklearn import metrics as sk_metrics
 
-from fys_stk4155_p3.evaluation import evaluate, evaluate_model
+from fys_stk4155_p3.evaluation import best_f1_threshold, evaluate, evaluate_model
 
 FAMILIES = ["BENIGN", "DoS", "PortScan"]
 
@@ -151,3 +151,55 @@ def test_invalid_input_raises() -> None:
         evaluate(np.array(FAMILIES), np.eye(3), classes=FAMILIES, threshold=0.5)
     with pytest.raises(RuntimeError, match="fitted"):
         evaluate_model(FixedModel(proba, None), np.zeros((500, 1)), y)  # type: ignore[arg-type]
+
+
+def f1_at(y: NDArray, scores: NDArray[np.float64], threshold: float) -> float:
+    """F1 score of the positive class when ``evaluate`` uses this threshold."""
+    proba = np.column_stack([1 - scores, scores])
+    return evaluate(y, proba, classes=[0, 1], threshold=threshold).summary()["f1"]
+
+
+@pytest.mark.parametrize("seed", [0, 1, 2])
+def test_threshold_reaches_the_best_f1_on_the_precision_recall_curve(seed: int) -> None:
+    y, proba = binary_data(seed)
+    scores = np.round(proba[:, 1], 2)  # rounding creates ties
+    threshold = best_f1_threshold(y, scores)
+
+    precision, recall, _ = sk_metrics.precision_recall_curve(y, scores)
+    with np.errstate(invalid="ignore"):
+        best = np.nanmax(2 * precision * recall / (precision + recall))
+    assert f1_at(y, scores, threshold) == pytest.approx(best)
+
+
+def test_threshold_lies_between_the_scores_it_separates() -> None:
+    y = np.array([0, 0, 1, 1])
+    scores = np.array([0.1, 0.3, 0.7, 0.9])
+
+    assert best_f1_threshold(y, scores) == pytest.approx(0.5)
+    assert f1_at(y, scores, 0.5) == 1.0
+
+
+def test_threshold_ties_go_to_fewer_positives() -> None:
+    # Cutting at 0.8 (TP 1, FP 0) or at 0.2 (TP 2, FP 2) both give F1 = 2/3.
+    y = np.array([1, 0, 0, 1])
+    scores = np.array([0.8, 0.6, 0.4, 0.2])
+
+    assert best_f1_threshold(y, scores) == pytest.approx(0.7)
+
+
+def test_threshold_for_predicting_everything_positive() -> None:
+    y = np.array([1, 1, 1, 0])
+    scores = np.array([0.3, 0.3, 0.3, 0.3])
+    threshold = best_f1_threshold(y, scores)
+
+    assert threshold < 0.3
+    assert f1_at(y, scores, threshold) == pytest.approx(6 / 7)
+
+
+def test_threshold_invalid_input_raises() -> None:
+    with pytest.raises(ValueError, match="shapes"):
+        best_f1_threshold([0, 1], [0.5])
+    with pytest.raises(ValueError, match="only 0 and 1"):
+        best_f1_threshold([0, 2], [0.1, 0.9])
+    with pytest.raises(ValueError, match="no positive"):
+        best_f1_threshold([0, 0], [0.1, 0.9])

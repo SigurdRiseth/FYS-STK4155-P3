@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from fys_stk4155_p3.data.split import split, split_with_report
+from fys_stk4155_p3.data.split import split, split_with_report, tuning_subsample
 
 
 @pytest.fixture
@@ -57,3 +57,33 @@ def test_rejects_invalid_sizes(df: pd.DataFrame, sizes: tuple[float, float, floa
 def test_rejects_duplicate_index(df: pd.DataFrame) -> None:
     with pytest.raises(ValueError, match="unique"):
         split(pd.concat([df, df]))
+
+
+def test_tuning_subsample_keeps_small_classes_and_samples_large_ones(df: pd.DataFrame) -> None:
+    # Rare (20) is kept in full; the 80 remaining rows are 80/980 = 8.2% of BENIGN
+    # (800 -> 65) and of DoS (180 -> 15).
+    sub = tuning_subsample(df, n_rows=100, keep_all_below=50)
+
+    assert sub["Label"].value_counts().to_dict() == {"BENIGN": 65, "Rare": 20, "DoS": 15}
+    assert set(sub.index) <= set(df.index)
+    assert sub.index.name == "row_id"
+    assert sub.index.is_monotonic_increasing  # rows stay in the order of df
+    pd.testing.assert_frame_equal(sub, df.loc[sub.index])
+
+
+def test_tuning_subsample_is_deterministic(df: pd.DataFrame) -> None:
+    first = tuning_subsample(df, n_rows=100, keep_all_below=50)
+    second = tuning_subsample(df, n_rows=100, keep_all_below=50)
+    other_seed = tuning_subsample(df, n_rows=100, keep_all_below=50, seed=0)
+
+    pd.testing.assert_frame_equal(first, second)
+    assert not first.index.equals(other_seed.index)
+
+
+def test_tuning_subsample_larger_than_partition_returns_everything(df: pd.DataFrame) -> None:
+    pd.testing.assert_frame_equal(tuning_subsample(df, n_rows=5000), df)
+
+
+def test_tuning_subsample_rejects_budget_below_small_classes(df: pd.DataFrame) -> None:
+    with pytest.raises(ValueError, match="must exceed"):
+        tuning_subsample(df, n_rows=10, keep_all_below=50)

@@ -143,3 +143,65 @@ def split_with_report(
         )
 
     return train.copy(), val.copy(), test.copy(), report
+
+
+def tuning_subsample(
+    df: pd.DataFrame,
+    n_rows: int = 200_000,
+    keep_all_below: int = 10_000,
+    seed: int = 42,
+    target_column: str = "Label",
+) -> pd.DataFrame:
+    """
+    Draw a subsample of the training partition for hyperparameter tuning.
+
+    Every class with fewer than ``keep_all_below`` rows is kept in full, so the
+    minority classes are as well represented as in the full partition. The remaining
+    budget of ``n_rows`` is spread over the larger classes in proportion to their
+    sizes, by sampling the same fraction of each. The minority classes therefore make
+    up a larger share of the subsample than of the partition; balanced class weights,
+    computed on the subsample, make the weighted loss insensitive to this.
+
+    The index is kept, so the rows can be traced back to the partition.
+
+    LLM-assisted
+    ------------
+    Tool: Claude (claude-opus-5-5, Claude Code CLI, December 2026)
+    Role: Wrote the function from the tuning protocol discussed with the author.
+
+    Returns:
+        The subsample, with the rows in the order of ``df``.
+    """
+    counts = df[target_column].value_counts()
+    small = counts[counts < keep_all_below]
+    large = counts[counts >= keep_all_below]
+
+    budget = n_rows - int(small.sum())
+    if budget <= 0:
+        raise ValueError(
+            f"n_rows ({n_rows}) must exceed the {int(small.sum())} rows of the classes "
+            f"below keep_all_below ({keep_all_below})"
+        )
+    if budget >= large.sum():
+        logger.info("Tuning subsample covers the whole partition (%d rows)", len(df))
+        return df.copy()
+
+    fraction = budget / int(large.sum())
+    is_large = df[target_column].isin(large.index)
+    sampled = (
+        df.loc[is_large]
+        .groupby(target_column, group_keys=False, observed=True)
+        .sample(frac=fraction, random_state=seed)
+    )
+    keep = ~is_large | df.index.isin(sampled.index)
+    subsample = df.loc[keep]
+
+    logger.info(
+        "Tuning subsample: %d of %d rows (%.1f%% of each class with >= %d rows)\n%s",
+        len(subsample),
+        len(df),
+        100 * fraction,
+        keep_all_below,
+        subsample[target_column].value_counts().to_string(),
+    )
+    return subsample.copy()

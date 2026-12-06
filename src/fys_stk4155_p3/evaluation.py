@@ -180,6 +180,63 @@ def evaluate(
     )
 
 
+def best_f1_threshold(y_true: ArrayLike, scores: ArrayLike) -> float:
+    """Decision threshold that maximises the F1 score of the positive class.
+
+    Choose it on the validation partition and pass it to ``evaluate`` for the test
+    partition. Every distinct score is a candidate cut, predicting positive for the
+    samples scoring at least as high; the F1 score of all cuts follows from cumulative
+    counts after one sort. Since ``evaluate`` predicts positive for scores strictly above
+    the threshold, the returned threshold lies halfway between the best cut and the next
+    lower score, which reproduces the cut exactly on these scores and leaves a margin on
+    either side for new data. Ties in F1 go to the higher threshold, with fewer false
+    alarms.
+
+    Args:
+        y_true: True binary labels, 1 (or True) for the positive class, shape (n_samples,).
+        scores: Predicted probability of the positive class, shape (n_samples,), such as
+            ``model.predict_proba(X)[:, 1]``.
+
+    Returns:
+        The threshold, in [0, 1] for scores in [0, 1].
+
+    Raises:
+        ValueError: If the shapes disagree, the labels are not binary, or there are no
+            positive samples.
+    """
+    y = np.asarray(y_true).ravel()
+    scores = np.asarray(scores, dtype=np.float64).ravel()
+    if y.shape != scores.shape or y.size == 0:
+        raise ValueError(
+            f"y_true and scores must be non-empty with equal shapes, got {y.shape} and "
+            f"{scores.shape}."
+        )
+    if not np.isin(y, [0, 1]).all():
+        raise ValueError("y_true must contain only 0 and 1.")
+    positive = y.astype(bool)
+    n_positive = int(positive.sum())
+    if n_positive == 0:
+        raise ValueError("y_true has no positive samples, so F1 is undefined.")
+
+    order = np.argsort(-scores, kind="stable")
+    sorted_scores = scores[order]
+    true_positives = np.cumsum(positive[order])
+    false_positives = np.cumsum(~positive[order])
+    # Last position of each distinct score: a cut there includes all its ties.
+    cuts = np.r_[np.flatnonzero(np.diff(sorted_scores)), len(scores) - 1]
+    f1 = 2 * true_positives[cuts] / (true_positives[cuts] + false_positives[cuts] + n_positive)
+
+    best = cuts[np.argmax(f1)]
+    cut = sorted_scores[best]
+    if best + 1 == len(scores):
+        # Everything is predicted positive: go just below the lowest score.
+        return float(max(np.nextafter(cut, -np.inf), 0.0))
+    next_lower = sorted_scores[best + 1]
+    midpoint = (cut + next_lower) / 2
+    # For adjacent floating-point numbers the midpoint may round up to the cut itself.
+    return float(midpoint if midpoint < cut else next_lower)
+
+
 def evaluate_model(
     model: ProbabilisticClassifier,
     X: NDArray[np.float64],
