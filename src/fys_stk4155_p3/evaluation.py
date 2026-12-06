@@ -83,7 +83,10 @@ class Evaluation:
         """Headline metrics, for comparing models in a single table.
 
         Macro averages weight every class equally, so they are dominated by how well the
-        minority classes are detected. Classes absent from the partition are left out of
+        minority classes are detected. The weighted F1 score instead weights each class by
+        its support, as Sharafaldin et al. (2018) and Maseer et al. (2021) report it; it is
+        dominated by the benign class and is included only for comparison with them.
+        Classes absent from the partition are left out of
         the macro PR-AUC, since their PR-AUC is undefined. The binary task adds the
         metrics of the attack class and the false positive rate, the fraction of benign
         flows flagged as attacks, which decides the number of false alarms.
@@ -92,6 +95,7 @@ class Evaluation:
             "accuracy": self.accuracy,
             "balanced_accuracy": float(np.mean(self.recall)),
             "macro_f1": float(np.mean(self.f1)),
+            "weighted_f1": float(np.average(self.f1, weights=self.support)),
             "macro_pr_auc": float(np.nanmean(self.average_precision)),
         }
         if len(self.classes) == 2:

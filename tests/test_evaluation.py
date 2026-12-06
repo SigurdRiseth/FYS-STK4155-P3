@@ -69,6 +69,9 @@ def test_multiclass_matches_scikit_learn() -> None:
     np.testing.assert_allclose(result.average_precision, expected_ap)
     summary = result.summary()
     assert summary["macro_f1"] == pytest.approx(sk_metrics.f1_score(y, y_pred, average="macro"))
+    assert summary["weighted_f1"] == pytest.approx(
+        sk_metrics.f1_score(y, y_pred, average="weighted")
+    )
     assert summary["accuracy"] == pytest.approx(sk_metrics.accuracy_score(y, y_pred))
     assert "roc_auc" not in summary
     assert result.threshold is None
@@ -80,7 +83,13 @@ def test_perfect_predictions() -> None:
     summary = evaluate(y, proba, classes=FAMILIES).summary()
 
     assert summary == pytest.approx(
-        {"accuracy": 1.0, "balanced_accuracy": 1.0, "macro_f1": 1.0, "macro_pr_auc": 1.0}
+        {
+            "accuracy": 1.0,
+            "balanced_accuracy": 1.0,
+            "macro_f1": 1.0,
+            "weighted_f1": 1.0,
+            "macro_pr_auc": 1.0,
+        }
     )
 
 
