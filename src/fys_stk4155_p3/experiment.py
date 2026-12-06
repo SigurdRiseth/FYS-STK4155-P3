@@ -202,9 +202,11 @@ def grid_search(
         row = {**params, "fit_seconds": fit_time["seconds"]}
         # Models trained with early stopping (NeuralNetworkClassifier): record when the
         # run stopped, to spot runs cut off by the epoch limit (best_epoch == epochs_run).
-        if hasattr(model, "best_epoch") and hasattr(model, "validation_history"):
-            row["best_epoch"] = model.best_epoch
-            row["epochs_run"] = len(model.validation_history)
+        best_epoch = getattr(model, "best_epoch", None)
+        validation_history = getattr(model, "validation_history", None)
+        if best_epoch is not None and validation_history is not None:
+            row["best_epoch"] = best_epoch
+            row["epochs_run"] = len(validation_history)
         rows.append({**row, **summary})
     return pd.DataFrame(rows).sort_values(score, ascending=False, ignore_index=True)
 

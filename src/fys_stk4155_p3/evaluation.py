@@ -146,7 +146,7 @@ def evaluate(
         raise ValueError(f"Need at least two classes, got {n_classes}.")
     if proba.shape != (len(y_true), n_classes):
         raise ValueError(f"proba must have shape ({len(y_true)}, {n_classes}), got {proba.shape}.")
-    indices = pd.Index(classes).get_indexer(y_true)
+    indices = pd.Index(classes).get_indexer(pd.Index(y_true))
     if (indices < 0).any():
         unknown = sorted({str(label) for label in y_true[indices < 0]})
         raise ValueError(f"y_true has labels not in classes: {unknown}.")
