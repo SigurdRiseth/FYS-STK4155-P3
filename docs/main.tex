@@ -56,7 +56,44 @@ As a benchmark, we use the 2021 study by \textcite{maseer_2021}, which compares 
 
 \section{Theory \& Methods}
 
+This section presents the cost functions and gradient methods used to minimize the models; the models themselves, logistic regression, neural networks, and ensemble methods; and the evaluation methods used.
+We assume the reader has basic familiarity with linear algebra and statistics.
+
+\subsection{Cost functions and gradient-based optimization}
+
+The classification tasks we are undertaking require that we choose a model and loss function that fit the problem at hand.
+All methods used in our experiments have no closed-form minimizer, meaning we have to minimize our cost functions using iteratively gradient descent.
+
+For binary classification tasks, we use binary cross-entropy (BCE) as the cost function.
+It quantifies the discrepancy between predicted probabilities and true class labels.
+Given a target label \( y_i \in \{0,1\} \) and a predicted probability \( p_i \in [0,1] \) for the positive class, the binary cross-entropy for a dataset of \( n \) samples is defined as
+\begin{equation}\label{eq:bce}
+    C_\text{BCE} = - \frac1n \sum_{i=0}^{n-1} \left[ y_i \log p_i + (1-y_i) \log (1-p_i) \right].
+\end{equation}
+The loss is derived from the negative log-likelihood of a Bernoulli distribution and measures how well the predicted probabilities represent the observed binary outcomes.
+Predictions that assign high probability to the correct class incur a low loss, whereas confident predictions that contradict the true labels are penalized heavily~\cite{hjorth-jensen_2026}.
+
+Meanwhile, for multi-class classification we use categorical cross-entropy (CCE) loss.
+For $K$ classes, the model outputs one probability \( p_{ik} \) per class, and with the targets one-hot encoded, the negative log-likelihood averaged over the samples is the CCE,
+\begin{equation}
+    C_\text{CCE} = -\frac1n \sum \sum y_{ik} \log p_{ik}.
+\end{equation}
+This is reduced to \cref{eq:bce} when \( K = 2 \)~\cite{hjorth-jensen_2026}.
+
+Both of the cost functions above can be extended with an \( \ell_1 \) or \( \ell_2 \) penalty on its weight matrices \( \bm{W}^l \),
+\begin{equation}
+    C_{\ell_1} = C + \lambda \sum_l || \bm{W}^l ||_1
+    \quad C_{\ell_2} = C + \lambda \sum_l || \bm{W}^l ||^2_2,
+\end{equation}
+with the norms taken element-wise and \( \lambda \ge 0 \).
+These both penalize large weights and help prevent overfitting.
+In addition to \( \ell_1 \) and \( \ell_2 \) regularization, we also apply early stopping, which terminates training when the performance on the validation set ceases to improve over a given amount of epochs (tolerance level)~\cite{hjorth-jensen_2026}.
+
 \subsection{Logistic regression}
+
+Logistic regression is a simple model in which the cost in convex and everything can be computed, and it is exactly a neural network with no hidden layers~\cite{hjorth-jensen_2026}.
+It is a natural choice as a baseline, due to its simplicity.
+
 \subsection{Feed-forward neural network}
 \subsection{Random forest} % Should this instead be "Ensemble methods" and we test XGBoost as well?
 
