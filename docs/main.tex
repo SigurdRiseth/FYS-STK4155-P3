@@ -54,56 +54,38 @@ high accuracy but fails to detect rare attacks is not useful in practice.
 
 As a benchmark, we use the 2021 study by \textcite{maseer_2021}, which compares ten different ML methods on the dataset.
 
+\section{Theory \& Methods}
+
+\subsection{Logistic regression}
+\subsection{Feed-forward neural network}
+\subsection{Random forest} % Should this instead be "Ensemble methods" and we test XGBoost as well?
+
+Allows us to utilize the \textit{wisdom of the crowd}, in which you aggregate the predictions of a group of predictors which often yields a better result~\cite{geron_2023}.
+
+\subsection{Evaluation metrics}
+
 \section{Dataset and preprocessing}
 
 \subsection{CICIDS2017}
 
-We use the CICIDS2017 dataset~\cite{sharafaldin_2018}, published by the Canadian Institute for Cybersecurity (CIC) at the University of New Brunswick.
-It consists of network traffic captured in a controlled testbed over five days, from July 3 to July 7, 2017.
-The traffic includes both benign activity and a range of simulated attacks, covering 14 attack types, including denial-of-service (DoS), distributed DoS (DDoS), web attacks, and infiltration.
-
-The packet captures (PCAPs) were processed with CICFlowMeter, which summarises each bidirectional network flow by statistics such as its duration, packet counts and sizes, inter-arrival times (IATs) and TCP flags.
-The full release also identifies each flow by a flow identifier, the source and destination IP addresses and ports, the protocol and a timestamp~\cite{sharafaldin_2018}.
-We use the de-identified variant (\texttt{MachineLearningCVE}), which leaves out the flow identifier, the IP addresses, the source port, the protocol and the timestamp, but retains the destination port.
-It consists of eight CSV files with 2\,830\,743 flow records in total, each with 78 numerical features and a label.
-
-\subsection{Exploratory data analysis}
-
-We performed an exploratory data analysis (EDA) to assess the dataset's class distribution, feature characteristics, and data quality before training the classification models.
-
-The class distribution reveals a substantial imbalance, with 80.3\% of the flow records labelled as benign.
-Several attack classes are severely underrepresented: Infiltration, SQL injection and Heartbleed have only 36, 21 and 11 records, respectively.
-This imbalance is particularly relevant for model evaluation, as overall accuracy alone may conceal poor detection performance on minority classes.
-
-The data quality analysis identified missing and infinite values, as well as negative values in several numerical features.
-Some of these values reflect limitations in the feature extraction process rather than ordinary numerical observations.
-For example, zero-duration flows can result in infinite flow-rate values when packet or byte counts are divided by duration.
-Negative values occur in about 0.1\% of the records, in features such as flow durations, IATs and header lengths, which cannot be negative; we treat them as measurement artefacts.
-In contrast, a value of $-1$ in the two initial TCP window features, \texttt{Init\_Win\_bytes\_forward} and \texttt{Init\_Win\_bytes\_backward}, marks an unobserved value and occurs in 35--51\% of the records, so it is retained rather than treated as an invalid measurement.
-
-We also identified substantial redundancy in the dataset.
-Eight features are constant, and five are identical to another feature, so they carry no additional information.
-In addition, 10.9\% of the records are exact duplicates of another record, and a further 698 records share their features with another record but carry a different label.
-Retaining duplicate records can lead to overly optimistic evaluation results if identical records appear in both the training and test partitions.
-
-Most features are extremely heavy-tailed: the majority of flows are short and small, while a few span many orders of magnitude (the flow duration, for example, ranges over eight).
-The transform $\log(1+x)$ gives far better-behaved distributions.
-Finally, the features form large blocks of strongly correlated variables, such as the packet-length statistics, the IAT statistics and the packet and byte counts, with 47 feature pairs having an absolute Pearson correlation above 0.99.
+CICIDS2017~\cite{sharafaldin_2018} contains network traffic captured in a controlled testbed at the Canadian Institute for Cybersecurity over five days in July 2017: benign traffic and 14 types of attack, including denial-of-service (DoS), distributed DoS (DDoS), web attacks and infiltration.
+Each record is a bidirectional flow, summarised by CICFlowMeter through statistics such as its duration, packet counts and sizes, inter-arrival times (IATs) and TCP flags.
+We use the de-identified variant, with 2\,830\,743 flows, 78 numerical features and a label.
+It leaves out the flow identifier, the IP addresses, the source port, the protocol and the timestamp, but retains the destination port.
+The classes are highly imbalanced: 80.3\% of the flows are benign, while Infiltration, SQL injection and Heartbleed have only 36, 21 and 11 flows.
 
 \subsection{Data cleaning}
 
-We clean the merged data in the following order; \cref{tab:cleaning} lists the number of records each step removes.
+Our exploratory analysis revealed several data quality problems, which we remove in the following order (\cref{tab:cleaning}):
 \begin{enumerate}
-    \item Strip whitespace from the column names, and repair a mis-encoded character in the web attack labels.
-    \item Drop the eight constant features and the five features identical to an earlier feature.
-    \item Replace infinite values by missing values, and drop every record with a missing value.
-    \item Drop every record with a negative value in any feature other than the two initial TCP window features.
-    \item Store the features as 32-bit floats and integers to reduce memory use. This is done before removing duplicates, since records that differ only beyond single precision become identical.
-    \item Drop every group of records with identical features but more than one label, as no classifier can separate them.
-    \item Drop duplicate records, keeping the first occurrence.
+    \item Drop eight constant features and five features identical to another feature.
+    \item Treat infinite values, which arise as rates of zero-duration flows, as missing, and drop records with missing values.
+    \item Drop records with negative values, since durations, IATs and header lengths cannot be negative. The exception is the two initial TCP window features, where $-1$ marks an unobserved value (35--51\% of the records).
+    \item Store the features in 32-bit precision, so that records differing only beyond single precision become duplicates.
+    \item Drop groups of records with identical features but different labels, which no classifier can separate.
+    \item Drop duplicate records (10.9\% of the raw records are exact duplicates), so that no record appears in both the training and test data.
 \end{enumerate}
-The cleaned data set contains 2\,493\,834 records with 65 features, of which 83.0\% are benign.
-Since duplicates are removed before the data is split, no record appears in more than one partition.
+The cleaned data has 2\,493\,834 flows with 65 features, 83.0\% of them benign.
 
 \begin{table}[tbp]
     \centering
@@ -123,46 +105,28 @@ Since duplicates are removed before the data is split, no record appears in more
     \end{tabular}
 \end{table}
 
-From the 15 original labels we derive two coarser targets: a binary target, benign or attack, and an attack family.
-The families group DoS Hulk, GoldenEye, slowloris and Slowhttptest as DoS; FTP-Patator and SSH-Patator as Brute Force; and the three web attacks as Web Attack.
-DDoS, PortScan and Bot are kept as they are, and Infiltration and Heartbleed, with only 42 records together after cleaning, are grouped as Rare.
-With benign traffic, this gives eight classes.
+Besides the 15 original labels, we use a binary target (benign or attack) and eight attack families: benign, DoS (Hulk, GoldenEye, slowloris and Slowhttptest), DDoS, PortScan, Brute Force (FTP- and SSH-Patator), Web Attack (three types), Bot, and Rare (Infiltration and Heartbleed, 42 flows).
 
-\subsection{Training, validation and test split}
+\subsection{Data split and feature preprocessing}
 
-We split the cleaned data into training, validation and test partitions of 70\%, 15\% and 15\% (1\,745\,683, 374\,075 and 374\,076 records).
-The split is stratified on the 15 original labels, so even the smallest classes are represented in every partition, and uses a fixed seed (42).
-The test partition is set aside first, and the remainder is then split into training and validation partitions.
-The Rare family, for example, has 30 training, 6 validation and 6 test records.
+We split the data into training, validation and test partitions of 70\%, 15\% and 15\%, stratified on the 15 labels with a fixed seed; the Rare family, for example, has 30, 6 and 6 flows.
+All feature transformations below are estimated on the training data only.
 
-\subsection{Feature preprocessing}
+We drop the destination port, an identifier rather than a measurement, which acts as a shortcut in the testbed: in the training partition, 76.2\% of the attack flows target port 80, against 10.4\% of the benign flows, and every Infiltration and Heartbleed flow targets port 444.
+We also drop seven features that are identical, or nearly so, to another feature in the training partition, such as the average segment sizes, which equal the mean packet lengths.
 
-The cleaned features are transformed as follows, with all statistics estimated on the training partition only and then applied unchanged to the validation and test partitions.
-
-We drop the destination port.
-It is a categorical identifier rather than a measurement, and in the testbed it acts as a shortcut to the label: in the training partition, 76.2\% of the attack flows target port 80, against 10.4\% of the benign flows, and every Infiltration and Heartbleed flow targets port 444.
-A model relying on it would learn properties of the testbed rather than of the traffic.
-We also drop seven features that are identical, or nearly so, to another feature in the training partition: the average forward and backward segment sizes, the forward and backward subflow byte counts, the ECE flag (equal to the RST flag in all but two records), the packet length variance (the square of the packet length standard deviation), and the forward URG flag, which is set in only 56 training records.
-
-The remaining 48 counts, sizes, durations, IATs and rates are non-negative and heavy-tailed. We transform each such feature $x_j$ as
+Most features are heavy-tailed, spanning up to eight orders of magnitude, and we transform the 48 non-negative counts, sizes, durations, IATs and rates as
 \begin{equation}
     \tilde{x}_j = \frac{\log(1 + x_j) - \mu_j}{\sigma_j},
 \end{equation}
-where $\mu_j$ and $\sigma_j$ are the mean and standard deviation of $\log(1 + x_j)$ over the training partition.
-For each initial TCP window feature we add a binary indicator of the $-1$ sentinel, then set the sentinel to zero and apply the same transform, so that the scaling is not distorted by treating ``unobserved'' as a small window size.
-The minimum forward segment size takes only 24 distinct values and is not skewed, so it is only standardised.
-The six remaining TCP flags are binary and are left unchanged.
-This gives 59 input features, computed in double precision.
-% TODO: state which models use the transformed features (tree-based models are invariant to these monotone transforms), and how the Rare family is handled in the evaluation.
+where $\mu_j$ and $\sigma_j$ are the mean and standard deviation of $\log(1 + x_j)$ over the training data.
+The two initial TCP window features get the same transform after their $-1$ sentinel is set to zero and recorded in a binary indicator.
+The minimum segment size, with 24 distinct values, is only standardised, and the six binary TCP flags are left unchanged, giving 59 features.
+Since the transform is monotone in each feature, it leaves tree-based models unchanged~\cite{hjorth-jensen_2026}, so all models use the same features.
+The features also form blocks of strongly correlated variables, with 47 pairs having an absolute Pearson correlation above 0.99, which matters when interpreting feature importances.
 
-
-
-\section{Theory \& Methods}
-
-\subsection{Logistic regression}
-\subsection{Feed-forward neural network}
-\subsection{Random forest} % Should this instead be "Ensemble methods" and we test XGBoost as well?
-\subsection{Evaluation metrics}
+\section{Results \& Discussion}
+\section{Conclusion}
 
 \printbibliography
 
