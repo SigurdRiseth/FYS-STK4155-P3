@@ -1,0 +1,13 @@
+{
+  "epochs": 500,
+  "patience": 20,
+  "batch_size": 512,
+  "binary": {
+    "lr": 0.03,
+    "lam": 0.0
+  },
+  "family": {
+    "lr": 0.01,
+    "lam": 0.0
+  }
+}

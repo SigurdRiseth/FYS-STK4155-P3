@@ -1,0 +1,60 @@
+{
+  "name": "binary/logistic/logistic_val",
+  "created": "2026-12-07T12:56:40+00:00",
+  "git_commit": "d7fe9233899aad1c6d699d2a33d317b2089394b1-dirty",
+  "metadata": {
+    "partition": "val",
+    "training": "tuning subsample",
+    "params": {
+      "lr": 0.03,
+      "lam": 0.0
+    },
+    "best_epoch": 52
+  },
+  "classes": [
+    "0",
+    "1"
+  ],
+  "threshold": 0.8102464505019713,
+  "summary": {
+    "accuracy": 0.9715565060482524,
+    "balanced_accuracy": 0.9477411441836945,
+    "macro_f1": 0.9494897708855363,
+    "weighted_f1": 0.971500815099615,
+    "macro_pr_auc": 0.9750940909231252,
+    "precision": 0.9206339144215531,
+    "recall": 0.9116188563178708,
+    "f1": 0.9161042074055383,
+    "pr_auc": 0.9522637200329752,
+    "roc_auc": 0.9904193642425695,
+    "false_positive_rate": 0.016136567950481875
+  },
+  "per_class": [
+    {
+      "class": "0",
+      "support": 310351,
+      "precision": 0.9818892193906262,
+      "recall": 0.9838634320495181,
+      "f1": 0.9828753343655343,
+      "pr_auc": 0.9979244618132751
+    },
+    {
+      "class": "1",
+      "support": 63724,
+      "precision": 0.9206339144215531,
+      "recall": 0.9116188563178708,
+      "f1": 0.9161042074055383,
+      "pr_auc": 0.9522637200329752
+    }
+  ],
+  "confusion": [
+    [
+      305343,
+      5008
+    ],
+    [
+      5632,
+      58092
+    ]
+  ]
+}

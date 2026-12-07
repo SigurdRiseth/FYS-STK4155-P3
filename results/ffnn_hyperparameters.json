@@ -1,0 +1,31 @@
+{
+  "epochs": 200,
+  "patience": 10,
+  "batch_size": 512,
+  "binary": {
+    "lam": 0.0,
+    "activation": "relu",
+    "optimizer": "adam",
+    "class_weight": "balanced",
+    "seed": 42,
+    "hidden_layers": [
+      32,
+      32,
+      32
+    ],
+    "lr": 0.003
+  },
+  "family": {
+    "lam": 0.0,
+    "activation": "relu",
+    "optimizer": "adam",
+    "class_weight": "balanced",
+    "seed": 42,
+    "hidden_layers": [
+      32,
+      32,
+      32
+    ],
+    "lr": 0.0003
+  }
+}
