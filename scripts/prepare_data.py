@@ -1,12 +1,12 @@
 import argparse
 import logging
-import subprocess
 from importlib.metadata import version
 from pathlib import Path
 
 from fys_stk4155_p3.data.cleaning import clean_with_report
 from fys_stk4155_p3.data.merging import merge_datasets
 from fys_stk4155_p3.data.split import split_with_report
+from fys_stk4155_p3.experiment import git_commit
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -62,26 +62,12 @@ def main() -> None:
         part.to_parquet(SPLIT_PATHS[name])
     logging.info("Wrote train, validation, and test splits to %s", OUTPUT_DIR)
 
-    split_report.git_commit = _git_commit()
+    split_report.git_commit = git_commit(ROOT)
     split_report.package_versions = {
         package: version(package) for package in ("numpy", "pandas", "scikit-learn")
     }
     split_report.to_json(SPLIT_REPORT_PATH)
     logging.info("Wrote split report to %s", SPLIT_REPORT_PATH)
-
-
-def _git_commit() -> str:
-    """Return the current commit hash, suffixed with -dirty if there are local changes."""
-    try:
-        commit = subprocess.run(
-            ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True
-        ).stdout.strip()
-        dirty = subprocess.run(
-            ["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True, check=True
-        ).stdout.strip()
-    except (OSError, subprocess.CalledProcessError):
-        return "unknown"
-    return f"{commit}-dirty" if dirty else commit
 
 
 if __name__ == "__main__":
