@@ -31,6 +31,7 @@ data/*
 !data/README.md
 
 # LaTeX build files
+docs/figures/
 docs/main.pdf
 *.aux
 *.bcf
