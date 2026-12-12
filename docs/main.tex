@@ -38,23 +38,24 @@ keyword1, keyword2, keyword3
 
 \section{Introduction}
 
-How effectively can different machine learning algorithms distinguish between
-legitimate network traffic and malicious activity?
+How effectively can different machine learning algorithms distinguish between legitimate network traffic and malicious activity?
+We implement a machine learning based Intrusion Detection System (IDS) that can be used to monitor network traffic for malicious activity.
 
 Dataset: CIC-IDS2017~\cite{sharafaldin_2018}.
 
 We compare the performance of logistic regression, random forest, XGBoost, and FFNN.
 
-We investigate binary versus multi-class classification, class imbalance, precision-recall
-for attack classes, false positive rates, feature importance, training time and computational
-requirements.
+We investigate binary versus multi-class classification, class imbalance, precision-recall for attack classes, false positive rates, feature importance, training time and computational requirements.
 
-Accuracy is potentially misleading in intrusion detection. A model that achieves
-high accuracy but fails to detect rare attacks is not useful in practice.
+Accuracy is potentially misleading in intrusion detection.
+A model that achieves high accuracy but fails to detect rare attacks is not useful in practice.
 
 As a benchmark, we use the 2021 study by \textcite{maseer_2021}, which compares ten different ML methods on the dataset.
 
-\section{Theory \& Methods}
+The rest of this report is structured as follows: \cref{sec:theory} presents the theory and methods used in our solution; \cref{sec:dataset} presents the dataset and the cleaning, preprocessing and split we have chosen to apply to it; lastly, \cref{sec:results} presents and discusses the results and \cref{sec:conclusion} our conclusions.
+Our usage of large language models in this project is presented in \cref{app:llm-declaration}.
+
+\section{Theory \& Methods}\label{sec:theory}
 
 This section presents the cost functions and gradient methods used to minimize the models; the models themselves, logistic regression, neural networks, and ensemble methods; and the evaluation methods used.
 We assume the reader has basic familiarity with linear algebra and statistics.
@@ -76,32 +77,56 @@ Predictions that assign high probability to the correct class incur a low loss, 
 Meanwhile, for multi-class classification we use categorical cross-entropy (CCE) loss.
 For $K$ classes, the model outputs one probability \( p_{ik} \) per class, and with the targets one-hot encoded, the negative log-likelihood averaged over the samples is the CCE,
 \begin{equation}
-    C_\text{CCE} = -\frac1n \sum \sum y_{ik} \log p_{ik}.
+    C_\text{CCE} = -\frac1n \sum_{i=0}^{n-1} \sum_{k=0}^{K-1} y_{ik} \log p_{ik}.
 \end{equation}
-This is reduced to \cref{eq:bce} when \( K = 2 \)~\cite{hjorth-jensen_2026}.
+This reduces to \cref{eq:bce} when \( K = 2 \)~\cite{hjorth-jensen_2026}.
 
 Both of the cost functions above can be extended with an \( \ell_1 \) or \( \ell_2 \) penalty on its weight matrices \( \bm{W}^l \),
 \begin{equation}
-    C_{\ell_1} = C + \lambda \sum_l || \bm{W}^l ||_1
+    C_{\ell_1} = C + \lambda \sum_l || \bm{W}^l ||_1,
     \quad C_{\ell_2} = C + \lambda \sum_l || \bm{W}^l ||^2_2,
 \end{equation}
 with the norms taken element-wise and \( \lambda \ge 0 \).
 These both penalize large weights and help prevent overfitting.
-In addition to \( \ell_1 \) and \( \ell_2 \) regularization, we also apply early stopping, which terminates training when the performance on the validation set ceases to improve over a given amount of epochs (tolerance level)~\cite{hjorth-jensen_2026}.
+In addition to \( \ell_1 \) and \( \ell_2 \) regularization, we also apply early stopping, which terminates training when the performance on the validation set ceases to improve over a given amount of epochs (tolerance level), further preventing overfitting~\cite{hjorth-jensen_2026,geron_2023}.
 
 \subsection{Logistic regression}
 
-Logistic regression is a simple model in which the cost in convex and everything can be computed, and it is exactly a neural network with no hidden layers~\cite{hjorth-jensen_2026}.
+Logistic regression is a simple model in which the cost in convex and everything can be computed, and is equivalent to a neural network with no hidden layers~\cite{hjorth-jensen_2026}.
 It is a natural choice as a baseline, due to its simplicity.
 
 \subsection{Feed-forward neural network}
 \subsection{Random forest} % Should this instead be "Ensemble methods" and we test XGBoost as well?
 
-Allows us to utilize the \textit{wisdom of the crowd}, in which you aggregate the predictions of a group of predictors which often yields a better result~\cite{geron_2023}.
+Decision trees partitions the feature space into boxes and fit a constant in each, building the model is a series of binary questions.
+A single tree has low bias and very high variance, which we can fix by building many trees and combining them into an ensemble~\cite{hjorth-jensen_2026}.
+This allows us to utilize the \textit{wisdom of the crowd}, in which you aggregate the predictions of a group of predictors which often yields a better result~\cite{geron_2023}.
+
+Our experiments utilize classification trees, where the leaf nodes predict the most common occurring class among the training observations in that leaf.
+The class proportions within that leaf give us a crude probability estimate~\cite{hjorth-jensen_2026}.
+
+We grow the trees by recursive binary splitting, proceeding top-down and greedily choosing the best available split at each step.
+At each node, we randomly select a subset of predictors \( \mathcal{M} \subseteq \{ 1, \dots, p \} \).
+We then select a predictor \( x_j, j \in \mathcal{M} \), and a cutpoint \( s \) that minimize the Gini index, searching over all candidate cutpoints for the randomly selected predictors.
+The resulting regions are
+\begin{equation*}
+    R_1(j,s) = \{ X | x_j < s \}, \qquad R_2(j,s) = \{ X | x_j \ge s \}.
+\end{equation*}
+
+The Gini index, commonly referred to as Gini impurity, is defined as
+\begin{equation*}
+    G_m = \sum_{k=1}^{K} p_{mk} (1-p_{mk}) = 1 - \sum_{k=1}^{K} p_{mk}^2,
+\end{equation*}
+where \( k \) are the possible target values \( k=1, \dots, K \), and \( p_{mk} \) the proportions of class \( k \) among the \( N_m \) observations in region \( R_m \),
+\begin{equation*}
+    p_{mk} = \frac{1}{N_m} \sum_{x_i \in R_m} I (y_i=k),
+\end{equation*}
+where \( I \) is the indicator function.
+The impurity vanishes when a node is pure and is maximal when the classes are balanced.
 
 \subsection{Evaluation metrics}
 
-\section{Dataset and preprocessing}
+\section{Dataset and preprocessing}\label{sec:dataset}
 
 \subsection{CICIDS2017}
 
@@ -113,18 +138,18 @@ The classes are highly imbalanced: 80.3\% of the flows are benign, while Infiltr
 
 \subsection{Data cleaning}
 
-Our exploratory analysis revealed several data quality problems, which we remove in the following order (\cref{tab:cleaning}):
+Our exploratory analysis revealed several data quality problems, which we remove in the following order:
 \begin{enumerate}
     \item Drop eight constant features and five features identical to another feature.
     \item Treat infinite values, which arise as rates of zero-duration flows, as missing, and drop records with missing values.
     \item Drop records with negative values, since durations, IATs and header lengths cannot be negative. The exception is the two initial TCP window features, where $-1$ marks an unobserved value (35--51\% of the records).
     \item Store the features in 32-bit precision, so that records differing only beyond single precision become duplicates.
     \item Drop groups of records with identical features but different labels, which no classifier can separate.
-    \item Drop duplicate records (10.9\% of the raw records are exact duplicates), so that no record appears in both the training and test data.
+    \item Drop exact duplicate records, so that no record appears in both the training and test data.
 \end{enumerate}
-The cleaned data has 2\,493\,834 flows with 65 features, 83.0\% of them benign.
+\Cref{tab:cleaning} presents the amount of records removed from each step. The cleaned data has 2\,493\,834 flows with 65 features, 83.0\% of them benign.
 
-\begin{table}[tbp]
+\begin{table}[htbp]
     \centering
     \caption{Records removed by each cleaning step.}
     \label{tab:cleaning}
@@ -162,11 +187,18 @@ The minimum segment size, with 24 distinct values, is only standardised, and the
 Since the transform is monotone in each feature, it leaves tree-based models unchanged~\cite{hjorth-jensen_2026}, so all models use the same features.
 The features also form blocks of strongly correlated variables, with 47 pairs having an absolute Pearson correlation above 0.99, which matters when interpreting feature importances.
 
-\section{Results \& Discussion}
-\section{Conclusion}
+\section{Results \& Discussion}\label{sec:results}
+% \subsection{Critical evaluation}
+% The dataset is from 2017, and the authors themselves flagged that datasets before theirs were out of date and unreliable.
+% As the dataset is now approaching 10 years old, it may itself be out of date and unreliable.
+% This is a weakness.
+% They also state that they "in the future" would like to increase the number of PCs as well as conducting more up to date attacks.
+
+\section{Conclusion}\label{sec:conclusion}
 
 \printbibliography
 
 \appendix
+\subsection{LLM declaration}\label{app:llm-declaration}
 
 \end{document}
