@@ -4,10 +4,12 @@
   "batch_size": 512,
   "binary": {
     "lr": 0.03,
-    "lam": 0.0
+    "lam": 0.0,
+    "class_weight": null
   },
   "family": {
     "lr": 0.01,
-    "lam": 0.0
+    "lam": 0.0,
+    "class_weight": null
   }
 }

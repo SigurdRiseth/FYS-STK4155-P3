@@ -19,7 +19,7 @@
     "lam": 0.0,
     "activation": "relu",
     "optimizer": "adam",
-    "class_weight": "balanced",
+    "class_weight": null,
     "seed": 42,
     "hidden_layers": [
       32,
