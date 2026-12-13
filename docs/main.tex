@@ -33,7 +33,7 @@
 \end{abstract}
 
 \begin{IEEEkeywords}
-keyword1, keyword2, keyword3
+intrusion detection, classification, logistic regression, neural networks, random forests
 \end{IEEEkeywords}
 
 \section{Introduction}
@@ -43,7 +43,7 @@ We implement a machine learning based Intrusion Detection System (IDS) that can 
 
 Dataset: CIC-IDS2017~\cite{sharafaldin_2018}.
 
-We compare the performance of logistic regression, random forest, XGBoost, and FFNN.
+We compare the performance of logistic regression, an FFNN and a random forest.
 
 We investigate binary versus multi-class classification, class imbalance, precision-recall for attack classes, false positive rates, feature importance, training time and computational requirements.
 
@@ -53,7 +53,7 @@ A model that achieves high accuracy but fails to detect rare attacks is not usef
 As a benchmark, we use the 2021 study by \textcite{maseer_2021}, which compares ten different ML methods on the dataset.
 
 The rest of this report is structured as follows: \cref{sec:theory} presents the theory and methods used in our solution; \cref{sec:dataset} presents the dataset and the cleaning, preprocessing and split we have chosen to apply to it; lastly, \cref{sec:results} presents and discusses the results and \cref{sec:conclusion} our conclusions.
-Our usage of large language models in this project is presented in \cref{app:llm-declaration}.
+Our usage of large language models in this project is presented in appendix~\ref{app:llm-declaration}.
 
 \section{Theory \& Methods}\label{sec:theory}
 
@@ -96,16 +96,18 @@ Logistic regression is a simple model in which the cost in convex and everything
 It is a natural choice as a baseline, due to its simplicity.
 
 \subsection{Feed-forward neural network}
-\subsection{Random forest} % Should this instead be "Ensemble methods" and we test XGBoost as well?
+\subsection{Random forest}
 
-Decision trees partitions the feature space into boxes and fit a constant in each, building the model is a series of binary questions.
-A single tree has low bias and very high variance, which we can fix by building many trees and combining them into an ensemble~\cite{hjorth-jensen_2026}.
-This allows us to utilize the \textit{wisdom of the crowd}, in which you aggregate the predictions of a group of predictors which often yields a better result~\cite{geron_2023}.
+Decision trees partition the feature space into regions and fit a constant prediction within each.
+Building a decision tree can therefore be viewed as a sequence of binary questions.
+A single, fully grown decision tree typically has low bias but high variance.
+By building multiple trees and aggregating their predictions, we can reduce the variance and improve generalization~\cite{hjorth-jensen_2026}.
+This follows the principle of the \textit{wisdom of the crowd}, where combining the predictions of multiple models can yield more robust results than relying on a single predictor~\cite{geron_2023}.
 
-Our experiments utilize classification trees, where the leaf nodes predict the most common occurring class among the training observations in that leaf.
-The class proportions within that leaf give us a crude probability estimate~\cite{hjorth-jensen_2026}.
+Our experiments utilize classification trees, where each leaf node predict the most frequently occurring class among the training observations in that leaf.
+The class proportions within each leaf also provide an estimate of the class probabilities~\cite{hjorth-jensen_2026}.
 
-We grow the trees by recursive binary splitting, proceeding top-down and greedily choosing the best available split at each step.
+We grow the trees using recursive binary splitting, proceeding top-down and greedily choosing the best available split at each step.
 At each node, we randomly select a subset of predictors \( \mathcal{M} \subseteq \{ 1, \dots, p \} \).
 We then select a predictor \( x_j, j \in \mathcal{M} \), and a cutpoint \( s \) that minimize the Gini index, searching over all candidate cutpoints for the randomly selected predictors.
 The resulting regions are
@@ -113,25 +115,75 @@ The resulting regions are
     R_1(j,s) = \{ X | x_j < s \}, \qquad R_2(j,s) = \{ X | x_j \ge s \}.
 \end{equation*}
 
-The Gini index, commonly referred to as Gini impurity, is defined as
+The Gini index, commonly referred to as Gini impurity, measures the heterogeneity of class labels within a region and is defined as
 \begin{equation*}
-    G_m = \sum_{k=1}^{K} p_{mk} (1-p_{mk}) = 1 - \sum_{k=1}^{K} p_{mk}^2,
+    G_m = \sum_{k=1}^{K} p_{mk} (1-p_{mk})
+        = 1 - \sum_{k=1}^{K} p_{mk}^2,
 \end{equation*}
-where \( k \) are the possible target values \( k=1, \dots, K \), and \( p_{mk} \) the proportions of class \( k \) among the \( N_m \) observations in region \( R_m \),
+where \( k \) is the number of possible classes and \( p_{mk} \) is the proportion of class \( k \) among the \( N_m \) observations in region \( R_m \),
 \begin{equation*}
-    p_{mk} = \frac{1}{N_m} \sum_{x_i \in R_m} I (y_i=k),
+    p_{mk} = \frac{1}{N_m} \sum_{i: x_i \in R_m} I (y_i=k),
 \end{equation*}
-where \( I \) is the indicator function.
-The impurity vanishes when a node is pure and is maximal when the classes are balanced.
+where \( I(\cdot) \) is the indicator function.
+The impurity is zero when all observations belong to the same class and reaches its maximum when the classes are equally represented~\cite{hjorth-jensen_2026}.
+
+The Classification and Regression Trees (CART) algorithm, used by scikit-learn for tree construction, selects the split that minimizes the weighted impurity of the resulting regions.
+Specifically, we search for the pair \( (j,s) \) that produces the purest subsets and thus minimizes
+\begin{equation*}
+    C(j,s) = \frac{N_1}{N_m} G_1(j,s) + \frac{N_2}{N_m} G_2(j,s),
+\end{equation*}
+where \( N_1 \) and \( N_2 \) are the number of observations assigned to the two resulting regions, and \( N_m = N_1 + N_2 \).
 
 \subsection{Evaluation metrics}
+
+Accuracy is misleading on imbalanced data: a model that labels every flow benign is 83\% accurate on ours. We therefore use metrics that separate the types of error. In the binary task, attacks form the positive class, and at a decision threshold \( \tau \) on the predicted attack probability, precision and recall are
+\begin{equation*}
+    \mathcal{P}(\tau) =
+    \frac{\mathrm{TP}_\tau}{\mathrm{TP}_\tau + \mathrm{FP}_\tau},
+    \qquad
+    \mathcal{R}(\tau) =
+    \frac{\mathrm{TP}_\tau}{\mathrm{TP}_\tau + \mathrm{FN}_\tau},
+\end{equation*}
+the fraction of flagged flows that are attacks and the fraction of attacks that are flagged.
+Raising \( \tau \) generally trades recall for precision~\cite{hjorth-jensen_2026,murphy_2025}.
+Their harmonic mean, the \( F_1 \)-score
+\begin{equation*}
+    F_1 = 2 \frac{\mathcal{P}\cdot\mathcal{R}}{\mathcal{P}+\mathcal{R}},
+\end{equation*}
+is low if either of them is low~\cite{hjorth-jensen_2026}.
+We also report the false-positive rate,
+\begin{equation*}
+    \mathrm{FPR} = \frac{\mathrm{FP}}{\mathrm{FP}+\mathrm{TN}},
+\end{equation*}
+the fraction of benign flows flagged, which sets the number of false alarms an operator must handle.
+We choose \( \tau \) to maximize \( F_1 \) on the validation data.
+
+The precision--recall (PR) curve traces \( \mathcal{P}(\tau) \) against \( \mathcal{R}(\tau) \) as \( \tau \) varies, and the area under it (PR-AUC) summarizes a model over all thresholds.
+Unlike the ROC curve, which plots recall against FPR, it compares the false positives with the true positives rather than with the many true negatives, and is therefore more informative when the negative class dominates.
+We estimate PR-AUC by the average precision,
+\begin{equation*}
+    \mathrm{AP} = \sum_{n} (\mathcal{R}_n - \mathcal{R}_{n-1}) \mathcal{P}_n,
+\end{equation*}
+where \( \mathcal{P}_n \) and \( \mathcal{R}_n \) are the precision and recall at the \( n \)-th threshold in decreasing order, a weighted mean of the precision rather than a trapezoidal integral of the curve~\cite{murphy_2025}.
+
+In the family task, the predicted class is the most probable one, and each class \( k \) is in turn treated as the positive class, giving per-class scores such as \( F_{1,k} \).
+We average them with equal weight over the \( K \) classes,
+\begin{equation*}
+    F_{1,\mathrm{macro}} = \frac{1}{K}\sum_{k=1}^{K} F_{1,k},
+\end{equation*}
+and likewise for the macro PR-AUC, so that a rare attack family counts as much as benign traffic.
+The weighted average \( \sum_k (N_k/N) F_{1,k} \), where \( N_k \) of the \( N \) flows belong to class \( k \), is instead dominated by the benign class; we report it only for comparison with previous studies~\cite{sharafaldin_2018,maseer_2021}.
+
+In summary, we select hyperparameters by PR-AUC in the binary task and by macro-\( F_1 \) in the family task.
+For the binary task we report PR-AUC, together with \( F_1 \), recall and FPR at the chosen threshold; for the family task, macro-\( F_1 \), macro PR-AUC and the per-class \( F_1 \)-scores.
+We also record the fitting and prediction times and the hardware they were measured on.
 
 \section{Dataset and preprocessing}\label{sec:dataset}
 
 \subsection{CICIDS2017}
 
 CICIDS2017~\cite{sharafaldin_2018} contains network traffic captured in a controlled testbed at the Canadian Institute for Cybersecurity over five days in July 2017: benign traffic and 14 types of attack, including denial-of-service (DoS), distributed DoS (DDoS), web attacks and infiltration.
-Each record is a bidirectional flow, summarised by CICFlowMeter through statistics such as its duration, packet counts and sizes, inter-arrival times (IATs) and TCP flags.
+Each record is a bidirectional flow, summarized by CICFlowMeter through statistics such as its duration, packet counts and sizes, inter-arrival times (IATs) and TCP flags.
 We use the de-identified variant, with 2\,830\,743 flows, 78 numerical features and a label.
 It leaves out the flow identifier, the IP addresses, the source port, the protocol and the timestamp, but retains the destination port.
 The classes are highly imbalanced: 80.3\% of the flows are benign, while Infiltration, SQL injection and Heartbleed have only 36, 21 and 11 flows.
@@ -142,7 +194,7 @@ Our exploratory analysis revealed several data quality problems, which we remove
 \begin{enumerate}
     \item Drop eight constant features and five features identical to another feature.
     \item Treat infinite values, which arise as rates of zero-duration flows, as missing, and drop records with missing values.
-    \item Drop records with negative values, since durations, IATs and header lengths cannot be negative. The exception is the two initial TCP window features, where $-1$ marks an unobserved value (35--51\% of the records).
+    \item Drop records with negative values, since durations, IATs and header lengths cannot be negative. The exception is the two initial TCP window features, where \( -1 \) marks an unobserved value (35--51\% of the records).
     \item Store the features in 32-bit precision, so that records differing only beyond single precision become duplicates.
     \item Drop groups of records with identical features but different labels, which no classifier can separate.
     \item Drop exact duplicate records, so that no record appears in both the training and test data.
@@ -193,6 +245,9 @@ The features also form blocks of strongly correlated variables, with 47 pairs ha
 % As the dataset is now approaching 10 years old, it may itself be out of date and unreliable.
 % This is a weakness.
 % They also state that they "in the future" would like to increase the number of PCs as well as conducting more up to date attacks.
+%  Training data. Train on the full training partition (1.75M rows) with the hyperparameters from the subsample. Two side effects to accept and mention in the report:
+%   - Balanced weights change. The subsample keeps the small labels in full, so "balanced" means milder weights on the full data. This only affects the binary FFNN.
+%   - The random forest's minimum leaf size has a different effect. It is an absolute count, so on 9 times more data it constrains the trees less.
 
 \section{Conclusion}\label{sec:conclusion}
 
@@ -200,5 +255,33 @@ The features also form blocks of strongly correlated variables, with 47 pairs ha
 
 \appendix
 \subsection{LLM declaration}\label{app:llm-declaration}
+
+We used Claude (Anthropic), mainly Claude Opus 5.5 through the Claude Code command-line tool, in November and December 2026; the optimizers vendored from project 1 were written with Claude in September 2026.
+\Cref{tab:llm} lists what it was used for.
+Every source file with LLM-written code says so in its docstring, under the heading ``LLM-assisted''.
+% TODO (author): check the statement below.
+The research questions, the dataset and the choice of methods are the author's, and the author reviewed, ran and tested all code.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Use of LLMs in the project.}
+    \label{tab:llm}
+    \begin{tabular}{p{0.24\columnwidth}p{0.66\columnwidth}}
+        \toprule
+        Part & Use \\
+        \midrule
+        Data pipeline & Wrote the feature preprocessing and the tuning subsample from plans discussed with the author, based on the author's exploratory analysis. \\
+        Optimizers (project 1) & Provided the framework of the optimizer base class and the learning-rate schedules; the author implemented the update rules. \\
+        Neural network (project 2) & Wrapped the author's activation and loss functions in layer classes, and completed the author's draft of the learning-rate schedules and early stopping. \\
+        Classifiers & Generalised the author's logistic regression from project 2 to the FFNN classifier, and added class and sample weights, following the author's design. \\
+        Evaluation and experiments & Wrote the evaluation (metrics, threshold choice) and experiment (grid search, saving of results and figures) modules from the protocol discussed with the author. \\
+        Tests & Wrote most of the unit tests, including the JAX reference costs for the network. \\
+        Notebooks & Wrote the FFNN, random forest and final notebooks and the class-weight choice in the logistic regression notebook, from search designs discussed with the author; drafted the key insights of the random forest notebook. \\
+        Experimental design & Discussed the design of the experiments, such as the staged FFNN search, the selection metrics, the seed checks and the class weighting. \\
+        % TODO (author): complete the report row.
+        Report & Gave feedback on drafts and condensed the evaluation metrics section. \\
+        \bottomrule
+    \end{tabular}
+\end{table}
 
 \end{document}
