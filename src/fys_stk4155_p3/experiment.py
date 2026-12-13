@@ -45,7 +45,7 @@ from sklearn.model_selection import ParameterGrid
 
 from fys_stk4155_p3.data.load import DATA_DIR, ROOT, Task, get_xy, load_splits
 from fys_stk4155_p3.data.preprocess import Preprocessor
-from fys_stk4155_p3.data.split import tuning_subsample
+from fys_stk4155_p3.data.split import tuning_subsample, tuning_weights
 from fys_stk4155_p3.evaluation import Evaluation, ProbabilisticClassifier, evaluate_model
 
 logger = logging.getLogger(__name__)
@@ -72,6 +72,9 @@ class TaskData:
     y_test: NDArray | None
     feature_names: list[str]
     preprocessor: Preprocessor
+    tuning_weights: NDArray[np.float64] | None = None
+    """Weights of the training rows that reproduce the class mix of the tuning subsample,
+    see ``data.split.tuning_weights``; None when training on the subsample itself."""
 
     @property
     def classes(self) -> NDArray:
@@ -106,8 +109,11 @@ def load_task(
         The preprocessed data, with the ``Preprocessor`` fitted on the training data.
     """
     train, val, test_df = load_splits(data_dir)
+    weights = None
     if subsample:
         train = tuning_subsample(train)
+    else:
+        weights = tuning_weights(train).to_numpy()
 
     X_train, y_train = get_xy(train, task)
     X_val, y_val = get_xy(val, task)
@@ -130,6 +136,7 @@ def load_task(
         y_test=y_test,
         feature_names=[str(c) for c in Z_train.columns],
         preprocessor=preprocessor,
+        tuning_weights=weights,
     )
     logger.info(
         "Loaded task %r: %d training rows%s, %d validation rows, %s test rows, %d features",

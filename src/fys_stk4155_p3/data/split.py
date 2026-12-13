@@ -145,6 +145,57 @@ def split_with_report(
     return train.copy(), val.copy(), test.copy(), report
 
 
+def _subsample_fraction(
+    counts: pd.Series, n_rows: int, keep_all_below: int
+) -> tuple[pd.Index, float]:
+    """Classes that ``tuning_subsample`` samples from, and the fraction of each it keeps.
+
+    The fraction is at least 1 when the budget covers every row.
+    """
+    small = counts[counts < keep_all_below]
+    large = counts[counts >= keep_all_below]
+    budget = n_rows - int(small.sum())
+    if budget <= 0:
+        raise ValueError(
+            f"n_rows ({n_rows}) must exceed the {int(small.sum())} rows of the classes "
+            f"below keep_all_below ({keep_all_below})"
+        )
+    return large.index, budget / max(int(large.sum()), 1)
+
+
+def tuning_weights(
+    df: pd.DataFrame,
+    n_rows: int = 200_000,
+    keep_all_below: int = 10_000,
+    target_column: str = "Label",
+) -> pd.Series:
+    """
+    Sample weights that give the training partition the class mix of the tuning subsample.
+
+    ``tuning_subsample`` keeps every row of the small classes but only a fraction of the
+    large ones, so the small classes make up a larger share of the subsample than of the
+    partition. Without class weights, a model tuned on the subsample therefore weights the
+    small classes more than the same model trained on the partition. Weighting each row
+    by the probability that ``tuning_subsample`` keeps it, scaled to average one, makes
+    the weighted loss on the partition equal in expectation to the unweighted loss on the
+    subsample, so the tuned hyperparameters keep their meaning. Since the losses divide
+    by the number of samples, see ``nn.losses``, the loss also stays on the same scale.
+
+    LLM-assisted
+    ------------
+    Tool: Claude (claude-opus-5-5, Claude Code CLI, December 2026)
+    Role: Wrote the function after the author found that the unweighted models did worse
+        on the small classes when trained on the full partition.
+
+    Returns:
+        The weight of each row, with the index of ``df``.
+    """
+    large, fraction = _subsample_fraction(df[target_column].value_counts(), n_rows, keep_all_below)
+    kept = df[target_column].isin(large).map({True: min(fraction, 1.0), False: 1.0})
+    weights = kept.astype(float) / kept.astype(float).mean()
+    return weights.rename("weight")
+
+
 def tuning_subsample(
     df: pd.DataFrame,
     n_rows: int = 200_000,
@@ -172,22 +223,12 @@ def tuning_subsample(
     Returns:
         The subsample, with the rows in the order of ``df``.
     """
-    counts = df[target_column].value_counts()
-    small = counts[counts < keep_all_below]
-    large = counts[counts >= keep_all_below]
-
-    budget = n_rows - int(small.sum())
-    if budget <= 0:
-        raise ValueError(
-            f"n_rows ({n_rows}) must exceed the {int(small.sum())} rows of the classes "
-            f"below keep_all_below ({keep_all_below})"
-        )
-    if budget >= large.sum():
+    large, fraction = _subsample_fraction(df[target_column].value_counts(), n_rows, keep_all_below)
+    if fraction >= 1:
         logger.info("Tuning subsample covers the whole partition (%d rows)", len(df))
         return df.copy()
 
-    fraction = budget / int(large.sum())
-    is_large = df[target_column].isin(large.index)
+    is_large = df[target_column].isin(large)
     sampled = (
         df.loc[is_large]
         .groupby(target_column, group_keys=False, observed=True)

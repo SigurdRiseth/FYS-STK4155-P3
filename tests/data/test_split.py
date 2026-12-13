@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from fys_stk4155_p3.data.split import split, split_with_report, tuning_subsample
+from fys_stk4155_p3.data.split import split, split_with_report, tuning_subsample, tuning_weights
 
 
 @pytest.fixture
@@ -87,3 +87,20 @@ def test_tuning_subsample_larger_than_partition_returns_everything(df: pd.DataFr
 def test_tuning_subsample_rejects_budget_below_small_classes(df: pd.DataFrame) -> None:
     with pytest.raises(ValueError, match="must exceed"):
         tuning_subsample(df, n_rows=10, keep_all_below=50)
+
+
+def test_tuning_weights_reproduce_the_class_mix_of_the_subsample(df: pd.DataFrame) -> None:
+    weights = tuning_weights(df, n_rows=100, keep_all_below=50)
+
+    assert weights.index.equals(df.index)
+    assert weights.mean() == pytest.approx(1.0)
+    # Weighted class shares of the partition equal the expected shares of the subsample:
+    # Rare 20 of 100, and the 80 sampled rows split 800:180 between BENIGN and DoS.
+    shares = weights.groupby(df["Label"]).sum() / weights.sum()
+    assert shares["Rare"] == pytest.approx(0.2)
+    assert shares["BENIGN"] == pytest.approx(0.8 * 800 / 980)
+    assert shares["DoS"] == pytest.approx(0.8 * 180 / 980)
+
+
+def test_tuning_weights_are_one_when_the_subsample_covers_everything(df: pd.DataFrame) -> None:
+    assert (tuning_weights(df, n_rows=5000) == 1.0).all()
