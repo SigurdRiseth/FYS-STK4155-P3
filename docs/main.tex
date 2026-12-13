@@ -367,19 +367,168 @@ In the binary task, the decision threshold is the one that maximises $F_1$ on th
 The chosen models are trained on the full training partition of 1.75 million flows with three seeds, and evaluated once on the test partition; we report the mean and standard deviation over the seeds.
 The networks still stop early on the validation partition, and each seed chooses its own threshold.
 The subsample over-represents the small labels about ninefold, so a model tuned without class weights would weight them far less on the full data than during tuning.
-These models are therefore trained with sample weights proportional to each flow's probability of being in the subsample, which give the full partition the class mix of the subsample; balanced weights equalise the classes whatever their mix and need no correction.
+These models are therefore trained with sample weights proportional to each flow's probability of being in the subsample, which give the full partition the class mix of the subsample; balanced weights equalize the classes whatever their mix and need no correction.
 A minimum leaf size, being an absolute count, constrains the trees less on the full data.
 All times are measured on an Apple M4 with 10 cores; the forest trains its trees in parallel on all cores, while our networks run on NumPy.
 
 \section{Results \& Discussion}\label{sec:results}
-% \subsection{Critical evaluation}
-% The dataset is from 2017, and the authors themselves flagged that datasets before theirs were out of date and unreliable.
-% As the dataset is now approaching 10 years old, it may itself be out of date and unreliable.
-% This is a weakness.
-% They also state that they "in the future" would like to increase the number of PCs as well as conducting more up to date attacks.
-%  Training data. Train on the full training partition (1.75M rows) with the hyperparameters from the subsample. Two side effects to accept and mention in the report:
-%   - Balanced weights change. The subsample keeps the small labels in full, so "balanced" means milder weights on the full data. This only affects the binary FFNN.
-%   - The random forest's minimum leaf size has a different effect. It is an absolute count, so on 9 times more data it constrains the trees less.
+
+\subsection{Tuning}
+
+The class weighting is the hyperparameter whose effect differs most between the models (\cref{tab:weighting}).
+In the binary task, balanced weights lower the PR-AUC of logistic regression slightly and make no difference for the other two models; the decision threshold already sets the trade-off between precision and recall that the weights would shift.
+In the family task, they badly hurt both networks.
+They raise the recall of the small families, but weights of several hundred push the decision boundary so far into the benign traffic that the precision of these families collapses.
+The forest is unaffected in both tasks, presumably because its deep trees can isolate the small families in leaves of their own, whatever their weight.
+Only the binary FFNN therefore uses balanced weights, chosen by a margin well within the noise.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Best validation score of each model with and without balanced class weights, in the tuning search.}
+    \label{tab:weighting}
+    \begin{tabular}{lcccc}
+        \toprule
+        & \multicolumn{2}{c}{Binary PR-AUC} & \multicolumn{2}{c}{Family macro-$F_1$} \\
+        \cmidrule(lr){2-3} \cmidrule(lr){4-5}
+        & None & Balanced & None & Balanced \\
+        \midrule
+        LR & 0.9599 & 0.9523 & 0.842 & 0.571 \\
+        FFNN & 0.9994 & 0.9995 & 0.925 & 0.659 \\
+        RF & 0.9997 & 0.9997 & 0.958 & 0.958 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+    \centering
+    \caption{Chosen hyperparameters. All other settings are as in \cref{sec:setup}.}
+    \label{tab:chosen}
+    \begin{tabular}{llcc}
+        \toprule
+        Model & Hyperparameter & Binary & Family \\
+        \midrule
+        LR & $\gamma$ & $10^{-1}$ & $10^{-2}$ \\
+         & $\lambda$ & 0 & 0 \\
+        \midrule
+        FFNN & Hidden layers & $3 \times 32$ & $2 \times 32$ \\
+         & $\gamma$ & $3 \cdot 10^{-3}$ & $10^{-3}$ \\
+         & $\lambda$ & 0 & $10^{-4}$ \\
+         & Class weights & balanced & none \\
+        \midrule
+        RF & Features per split & 15 & 30 \\
+         & Min.\ leaf size & 4 & 2 \\
+         & Trees & 50 & 50 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+The other hyperparameters matter less (\cref{tab:chosen}).
+Little regularisation is needed: with 200\,000 flows and at most a few thousand parameters, the networks barely overfit, and only the family FFNN uses a small penalty.
+The FFNN's architecture barely matters, so the smallest networks within the seed noise of the best are chosen, and the forest needs neither a depth limit nor more than 50 trees.
+The family task is much noisier than the binary one, mainly because each of the 6 Rare validation flows moves the macro-$F_1$ score noticeably, so its tuning choices are less certain.
+Scikit-Learn's \texttt{MLPClassifier} in the same configuration agrees closely with our FFNN in the binary task, and scores somewhat higher in the family task, by about two Rare flows.
+
+\subsection{Detecting attacks}
+
+All three models detect attacks well, but the nonlinear models are far ahead of logistic regression (\cref{tab:binary_performance}).
+A gap of 4 percentage points in PR-AUC may seem small, but at the chosen thresholds logistic regression has more than ten times the false positive rate of the other two.
+The standard deviations over the seeds are tiny, so the seeds hardly matter in this task.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Test performance in the binary task, as the mean $\pm$ standard deviation over three seeds.
+        Each seed's threshold maximizes $F_1$ on the validation partition.
+        A standard deviation of 0.0000 is below $5 \cdot 10^{-5}$.}
+    \label{tab:binary_performance}
+    \begin{tabular}{lccc}
+        \toprule
+        & PR-AUC & $F_1$ & FPR (\%) \\
+        \midrule
+        LR & $0.9615 \pm 0.0022$ & $0.9251 \pm 0.0012$ & $1.16 \pm 0.16$ \\
+        FFNN & $0.9997 \pm 0.0000$ & $0.9948 \pm 0.0000$ & $0.09 \pm 0.01$ \\
+        RF & $0.9998 \pm 0.0000$ & $0.9972 \pm 0.0000$ & $0.08 \pm 0.00$ \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\Cref{fig:final_binary_roc} shows that the gap is not specific to the chosen threshold: the recall of the nonlinear models stays higher across the whole range of false positive rates.
+Of the 310\,351 benign test flows, the forest and the FFNN flag only about 240 and 290 as attacks, while logistic regression flags about 3\,600.
+The validation and test scores agree to within 0.001 for every model, so the thresholds chosen on the validation partition carry over to unseen data.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{figures/final/final_binary_roc.pdf}
+    \caption{ROC curves in the binary task for the first seed, with a logarithmic false positive rate axis.
+        The dots mark the operating points at the thresholds chosen on the validation partition.
+        The nonlinear models detect more attacks at every false positive rate.}
+    \label{fig:final_binary_roc}
+\end{figure}
+
+\subsection{Identifying the attack family}
+
+In the family task, the random forest is clearly best, and the FFNN is ahead of logistic regression (\cref{tab:family_performance}).
+
+\begin{table}[htbp]
+    \centering
+    \caption{Test performance in the family task, as the mean $\pm$ standard deviation over three seeds.
+        The last column leaves out the Rare family, which has only 6 test flows.}
+    \label{tab:family_performance}
+    \begin{tabular}{lccc}
+        \toprule
+        & Macro-$F_1$ & Macro PR-AUC & Macro-$F_1$, no Rare \\
+        \midrule
+        LR & $0.840 \pm 0.005$ & $0.831 \pm 0.003$ & $0.894 \pm 0.002$ \\
+        FFNN & $0.865 \pm 0.019$ & $0.886 \pm 0.013$ & $0.928 \pm 0.003$ \\
+        RF & $0.945 \pm 0.000$ & $0.945 \pm 0.000$ & $0.966 \pm 0.000$ \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\Cref{fig:final_family_class_f1} breaks the macro-$F_1$ score down by family.
+All models handle the large families, Benign, DDoS and PortScan, almost perfectly.
+The FFNN's gain over logistic regression lies in DoS, Web Attack and Brute Force, where the nonlinearity appears to pay off.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{figures/final/final_family_class_f1.pdf}
+    \caption{Test $F_1$ score of each family, as the mean over three seeds; the gray bars show the standard deviation.
+        The random forest is best on every family, and far ahead on the small Bot and Rare families.}
+    \label{fig:final_family_class_f1}
+\end{figure}
+
+The forest's advantage is largest on the two smallest families, Bot and Rare.
+With only 6 test flows, the $F_1$ score of Rare moves in large steps, which causes most of the FFNN's spread over the seeds.
+Leaving Rare out does not change the ranking, however (\cref{tab:family_performance}).
+
+\Cref{fig:final_family_confusion} shows the confusion matrix of the forest.
+Its errors are almost all between benign traffic and an attack, in both directions, and rarely between two attack families.
+Bot is its weakest family: for the first seed, the forest labels 30 of the 292 Bot flows benign, against 107 for the FFNN and 171 for logistic regression.
+Missing an attack is the worse error, since an attack assigned the wrong family is still flagged.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{figures/final/final_family_confusion.pdf}
+    \caption{Confusion matrix of the first seed of the random forest, with each row normalized to sum to one.
+        Nearly all errors are between benign traffic and an attack; the benign flows flagged as attacks are too few to show in the Benign row.}
+    \label{fig:final_family_confusion}
+\end{figure}
+
+\subsection{Feature importance}
+%- Figure: final_family_importance.pdf.
+%- Discussion:
+%  - The forest relies on about 10 features and the FFNN on about 35, with a rank correlation of 0.52.
+%  - Logistic regression's importances can't be compared, because its correlated features cancel each other out.
+%  - The TCP window-size features may identify the testbed's machines rather than the attacks. This links to E and F.
+
+\subsection{Comparison with previous work}
+%- Compare your weighted F1 (0.999 for the forest on the family task) with Maseer et al. and Sharafaldin et al.
+%- Then explain why the comparison is only rough: different cleaning, a different split, and weighted F1 hides the small classes. This is also a good place to argue for macro metrics.
+
+\subsection{Limitations}
+%- Random split. The flows are split at random, so flows from the same attack session end up in both training and test, which makes the scores optimistic. This is the most important limitation to state; a split by day would be the honest test.
+%- The dataset. It is from 2017, and Engelen et al. found labelling errors in it.
+%- Tuning on the subsample. The hyperparameters were tuned on the subsample and the class mix was corrected afterwards. One sentence, pointing back to Setup.
+%- Few test flows in Rare. With 6 flows, one split and three seeds, the uncertainty of the small classes is underestimated.
 
 \section{Conclusion}\label{sec:conclusion}
 
