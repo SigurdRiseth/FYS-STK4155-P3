@@ -1,7 +1,7 @@
 {
   "name": "family/random_forest/random_forest_val",
-  "created": "2026-12-12T11:12:59+00:00",
-  "git_commit": "f467a15bc0870eac2f6d90b220e5d7f84f5caab4-dirty",
+  "created": "2026-12-13T14:42:47+00:00",
+  "git_commit": "0bea43eaad4394853d6e1b67c15d5c2318e70cc5-dirty",
   "metadata": {
     "partition": "val",
     "training": "tuning subsample",
@@ -11,7 +11,7 @@
       "class_weight": null,
       "n_estimators": 50
     },
-    "fit_seconds": 10.010141917038709
+    "fit_seconds": 10.956876499927603
   },
   "classes": [
     "BENIGN",
@@ -29,7 +29,7 @@
     "balanced_accuracy": 0.9728721339363939,
     "macro_f1": 0.9578798521544237,
     "weighted_f1": 0.9988441157494952,
-    "macro_pr_auc": 0.9647968270040923
+    "macro_pr_auc": 0.9647924212795148
   },
   "per_class": [
     {
@@ -38,7 +38,7 @@
       "precision": 0.9996968807741794,
       "recall": 0.9989173548659421,
       "f1": 0.999306965799568,
-      "pr_auc": 0.9999377966289015
+      "pr_auc": 0.9999377965630156
     },
     {
       "class": "Bot",
@@ -46,7 +46,7 @@
       "precision": 0.6454545454545455,
       "recall": 0.9726027397260274,
       "f1": 0.7759562841530054,
-      "pr_auc": 0.9012443001455391
+      "pr_auc": 0.9012089453822852
     },
     {
       "class": "Brute Force",
@@ -62,7 +62,7 @@
       "precision": 0.9998956322079007,
       "recall": 0.998020730246367,
       "f1": 0.9989573014962724,
-      "pr_auc": 0.9993968492431929
+      "pr_auc": 0.9993968492453082
     },
     {
       "class": "DoS",
@@ -70,7 +70,7 @@
       "precision": 0.9959443203299536,
       "recall": 0.9986903325865931,
       "f1": 0.9973154362416108,
-      "pr_auc": 0.9989511400212732
+      "pr_auc": 0.9989512490516766
     },
     {
       "class": "PortScan",

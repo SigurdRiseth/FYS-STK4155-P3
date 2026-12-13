@@ -1,7 +1,7 @@
 {
   "name": "binary/ffnn/ffnn_val",
-  "created": "2026-12-12T11:12:15+00:00",
-  "git_commit": "f467a15bc0870eac2f6d90b220e5d7f84f5caab4-dirty",
+  "created": "2026-12-13T14:19:44+00:00",
+  "git_commit": "0bea43eaad4394853d6e1b67c15d5c2318e70cc5-dirty",
   "metadata": {
     "partition": "val",
     "training": "tuning subsample",
@@ -11,13 +11,13 @@
         32,
         32
       ],
+      "class_weight": "balanced",
       "lr": 0.003,
-      "lam": 0.0,
-      "class_weight": "balanced"
+      "lam": 0.0
     },
     "best_epoch": 45,
     "n_parameters": 4065,
-    "fit_seconds": 11.270822833990678
+    "fit_seconds": 12.912490374990739
   },
   "classes": [
     "0",

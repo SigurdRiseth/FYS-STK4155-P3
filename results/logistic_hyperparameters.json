@@ -3,7 +3,7 @@
   "patience": 20,
   "batch_size": 512,
   "binary": {
-    "lr": 0.03,
+    "lr": 0.1,
     "lam": 0.0,
     "class_weight": null
   },

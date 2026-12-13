@@ -38,65 +38,116 @@ intrusion detection, classification, logistic regression, neural networks, rando
 
 \section{Introduction}
 
-How effectively can different machine learning algorithms distinguish between legitimate network traffic and malicious activity?
-We implement a machine learning based Intrusion Detection System (IDS) that can be used to monitor network traffic for malicious activity.
+As more applications and platforms are connected to the internet, more of them are exposed to malicious actors.
+Network traffic is far too large to inspect manually, so intrusion detection systems (IDSs) monitor it automatically~\cite{maseer_2021}.
+Systems that match traffic against hard coded signatures of known attacks miss new ones, which makes it attractive to instead learn to recognize malicious traffic from labelled examples.
+This raises the question of how well different machine learning methods can tell malicious traffic from legitimate traffic.
 
-Dataset: CIC-IDS2017~\cite{sharafaldin_2018}.
+Intrusion detection is a heavily imbalanced problem.
+Most traffic is benign, and some attacks are extremely rare: in the dataset we use, 83\% of the flows are benign, while Heartbleed and Infiltration together account for only 42 of 2.5 million flows.
+Accuracy is therefore misleading, since a model that labels every flow benign scores 83\% while detecting nothing.
+The errors also have different costs: a missed attack can be severe, while false alarms bury analysts and make them distrust the system.
+We therefore evaluate the models by how well they detect the attack classes, using the area under the precision-recall curve, the macro-averaged $F_1$ score and the false positive rate.
 
-We compare the performance of logistic regression, an FFNN and a random forest.
+We use CICIDS2017~\cite{sharafaldin_2018}, a widely used dataset of labelled network flows that contains benign traffic and 14 types of attack.
+\Textcite{maseer_2021} compared ten machine learning methods on it, and we use their study as a benchmark.
+The comparison is only approximate, since our cleaning, split and metrics differ from theirs; we report the support-weighted $F_1$ score mainly to make it possible.
+The dataset is also known to contain labelling errors~\cite{engelen_2021}, which limit how far any score on it can be trusted.
 
-We investigate binary versus multi-class classification, class imbalance, precision-recall for attack classes, false positive rates, feature importance, training time and computational requirements.
+We compare three models of increasing flexibility: logistic regression and a feed-forward neural network (FFNN), both implemented from scratch, and a random forest from Scikit-Learn.
+Each is applied to two tasks: detecting attacks (benign versus attack) and identifying the attack family (eight classes).
+We ask how much a nonlinear model gains over a linear one, and whether the gain is larger when attacks must be told apart than when they only need to be detected.
+Rather than assuming that reweighting the classes helps against the imbalance, we treat the class weighting as a hyperparameter.
+All models are tuned on a subsample of the training data and evaluated once on a held-out test set, over three seeds.
+Beyond the scores, we compare which features the models rely on and what they cost to train and use.
 
-Accuracy is potentially misleading in intrusion detection.
-A model that achieves high accuracy but fails to detect rare attacks is not useful in practice.
-
-As a benchmark, we use the 2021 study by \textcite{maseer_2021}, which compares ten different ML methods on the dataset.
-
-The rest of this report is structured as follows: \cref{sec:theory} presents the theory and methods used in our solution; \cref{sec:dataset} presents the dataset and the cleaning, preprocessing and split we have chosen to apply to it; lastly, \cref{sec:results} presents and discusses the results and \cref{sec:conclusion} our conclusions.
+The rest of this report is structured as follows: \cref{sec:theory} presents the theory and methods used in our solution; \cref{sec:dataset} presents the dataset and the cleaning, preprocessing and split we have chosen to apply to it; \cref{sec:setup} describes the hyperparameter search and the final evaluation; lastly, \cref{sec:results} presents and discusses the results and \cref{sec:conclusion} our conclusions.
 Our usage of large language models in this project is presented in appendix~\ref{app:llm-declaration}.
 
 \section{Theory \& Methods}\label{sec:theory}
 
-This section presents the cost functions and gradient methods used to minimize the models; the models themselves, logistic regression, neural networks, and ensemble methods; and the evaluation methods used.
+This section presents the three models, the cost function and optimization methods used to train logistic regression and the FFNN, and the metrics used to evaluate all three.
+Logistic regression, the FFNN and the optimizers are our own implementations from earlier projects, where they are derived in more detail~\cite{riseth_2026,riseth_2026a}; here we summarize what this study needs.
 We assume the reader has basic familiarity with linear algebra and statistics.
 
-\subsection{Cost functions and gradient-based optimization}
+\subsection{Logistic regression}\label{subsec:logistic-regression}
 
-The classification tasks we are undertaking require that we choose a model and loss function that fit the problem at hand.
-All methods used in our experiments have no closed-form minimizer, meaning we have to minimize our cost functions using iteratively gradient descent.
-
-For binary classification tasks, we use binary cross-entropy (BCE) as the cost function.
-It quantifies the discrepancy between predicted probabilities and true class labels.
-Given a target label \( y_i \in \{0,1\} \) and a predicted probability \( p_i \in [0,1] \) for the positive class, the binary cross-entropy for a dataset of \( n \) samples is defined as
-\begin{equation}\label{eq:bce}
-    C_\text{BCE} = - \frac1n \sum_{i=0}^{n-1} \left[ y_i \log p_i + (1-y_i) \log (1-p_i) \right].
+Logistic regression models the class probabilities through a linear predictor.
+In the binary task, the logit $z_i = \bm{x}_i^\top \bm{w} + b$ of sample $i$ is mapped to the probability of an attack by the sigmoid,
+\begin{equation}\label{eq:sigmoid}
+    p_i = \sigma(z_i) = \frac{1}{1 + e^{-z_i}},
 \end{equation}
-The loss is derived from the negative log-likelihood of a Bernoulli distribution and measures how well the predicted probabilities represent the observed binary outcomes.
-Predictions that assign high probability to the correct class incur a low loss, whereas confident predictions that contradict the true labels are penalized heavily~\cite{hjorth-jensen_2026}.
-
-Meanwhile, for multi-class classification we use categorical cross-entropy (CCE) loss.
-For $K$ classes, the model outputs one probability \( p_{ik} \) per class, and with the targets one-hot encoded, the negative log-likelihood averaged over the samples is the CCE,
-\begin{equation}
-    C_\text{CCE} = -\frac1n \sum_{i=0}^{n-1} \sum_{k=0}^{K-1} y_{ik} \log p_{ik}.
+and in the family task, the model computes one logit $z_{ik}$ per class $k$, which the softmax maps to probabilities that sum to one,
+\begin{equation}\label{eq:softmax}
+    p_{ik} = \frac{e^{z_{ik}}}{\sum_{k'=0}^{K-1} e^{z_{ik'}}}.
 \end{equation}
-This reduces to \cref{eq:bce} when \( K = 2 \)~\cite{hjorth-jensen_2026}.
+The decision boundaries are therefore hyperplanes in feature space.
+The model is a natural baseline: it is cheap to train, its cost function is convex, and it is exactly a neural network with no hidden layers~\cite{hjorth-jensen_2026}, so we train it with the same implementation as the FFNN.
 
-Both of the cost functions above can be extended with an \( \ell_1 \) or \( \ell_2 \) penalty on its weight matrices \( \bm{W}^l \),
-\begin{equation}
-    C_{\ell_1} = C + \lambda \sum_l || \bm{W}^l ||_1,
-    \quad C_{\ell_2} = C + \lambda \sum_l || \bm{W}^l ||^2_2,
+\subsection{Feed-forward neural network}\label{subsec:ffnn}
+
+Logistic regression acts on a fixed set of features, so it can only be as expressive as the features we give it.
+A feed-forward neural network (FFNN) removes this limitation by adding one or more hidden layers between the input and the output, each applying a linear map followed by a non-linear activation.
+The output layer is then a logistic regression acting on features that are learned from the data rather than given in advance~\cite{hjorth-jensen_2026}.
+
+We number the layers $l = 0, 1, \dots, L$, with $l = 0$ the input and $l = L$ the output, and let $n_l$ be the number of nodes in layer $l$.
+Each layer computes
+\begin{equation}\label{eq:nn-forward-pass}
+    \bm{z}^l = (\bm{W}^l)^\top \bm{a}^{l-1} + \bm{b}^l, \qquad
+    \bm{a}^l = f(\bm{z}^l),
 \end{equation}
-with the norms taken element-wise and \( \lambda \ge 0 \).
-These both penalize large weights and help prevent overfitting.
-In addition to \( \ell_1 \) and \( \ell_2 \) regularization, we also apply early stopping, which terminates training when the performance on the validation set ceases to improve over a given amount of epochs (tolerance level), further preventing overfitting~\cite{hjorth-jensen_2026,geron_2023}.
+where $\bm{W}^l \in \mathbb{R}^{n_{l-1} \times n_l}$ holds the weights connecting layer $l-1$ to layer $l$, $\bm{b}^l$ the biases, and the activation function $f$ is applied element-wise.
+Evaluating \cref{eq:nn-forward-pass} for $l = 1, \dots, L$, starting from the features $\bm{a}^0 = \bm{x}$, is the forward pass, and it returns the output $\bm{a}^L$~\cite{hjorth-jensen_2026}.
+The output layer uses the sigmoid or the softmax of \cref{subsec:logistic-regression}, depending on the task.
 
-\subsection{Logistic regression}
+The hidden layers use the rectified linear unit, $\mathrm{ReLU}(z) = \max(0, z)$, which does not saturate for $z > 0$ and is a sound default~\cite{hjorth-jensen_2026}.
+As alternatives, we try the leaky ReLU, which has slope $0.01$ instead of $0$ for $z \le 0$ so that no node stops learning, and the sigmoid.
+The weights are drawn from $\mathcal{N}(0, 2/n_{l-1})$ for the ReLU family (He initialization) and from $\mathcal{N}(0, 2/(n_{l-1} + n_l))$ for the sigmoid (Xavier initialization), which keeps the variance of the signal roughly constant through the layers~\cite{glorot_2010,he_2015}; the biases start at zero.
 
-Logistic regression is a simple model in which the cost in convex and everything can be computed, and is equivalent to a neural network with no hidden layers~\cite{hjorth-jensen_2026}.
-It is a natural choice as a baseline, due to its simplicity.
+The gradients are computed by backpropagation~\cite{rumelhart_1986}.
+With the error of sample $i$ at layer $l$ defined as $\bm{\delta}_i^l = \partial c_i / \partial \bm{z}_i^l$, where $c_i$ is the sample's loss, a sigmoid or softmax output with the cross-entropy below gives $\bm{\delta}_i^L = \bm{a}_i^L - \bm{y}_i$, and the error propagates backwards as
+\begin{equation}\label{eq:backprop}
+    \bm{\delta}_i^l = (\bm{W}^{l+1} \bm{\delta}_i^{l+1}) \odot f'(\bm{z}_i^l),
+    \qquad
+    \frac{\partial c_i}{\partial \bm{W}^l} = \bm{a}_i^{l-1} (\bm{\delta}_i^l)^\top,
+\end{equation}
+with $\partial c_i / \partial \bm{b}^l = \bm{\delta}_i^l$ and $\odot$ the element-wise product~\cite{hjorth-jensen_2026}.
+Unlike that of logistic regression, the cost of a network with hidden layers is not convex, so training finds a local minimum that depends on the initial weights and on the order of the data; we therefore repeat the final runs with several seeds.
 
-\subsection{Feed-forward neural network}
-\subsection{Random forest}
+\subsection{Cost function and training}\label{subsec:training}
+
+Both models are trained by minimizing the cross-entropy, the negative log-likelihood of a categorical distribution over the classes.
+With the targets one-hot encoded, $y_{ik} = 1$ if sample $i$ belongs to class $k$ and $0$ otherwise, we minimize
+\begin{equation}\label{eq:cost}
+    C = -\frac{1}{n} \sum_{i=0}^{n-1} w_{y_i} \sum_{k=0}^{K-1} y_{ik} \log p_{ik}
+    + \lambda \sum_{l=1}^{L} \lVert \bm{W}^l \rVert_2^2,
+\end{equation}
+which for $K = 2$ and a single sigmoid output is the binary cross-entropy~\cite{hjorth-jensen_2026}.
+The class weight $w_{y_i}$ of the sample's true class is either $1$ for all classes or balanced,
+\begin{equation}\label{eq:class-weights}
+    w_k = \frac{n}{K n_k},
+\end{equation}
+where $n_k$ of the $n$ training samples belong to class $k$.
+Balanced weights give every class the same total weight and average to one over the samples, so a rare class is not outweighed by benign traffic; the price is that the model predicts the rare classes more often, trading precision for recall.
+The $\ell_2$ penalty with strength $\lambda \ge 0$ shrinks the weights towards zero to limit overfitting; the biases are not penalized~\cite{goodfellow_2016}.
+With class weights, the gradient of each sample in \cref{eq:backprop} is multiplied by $w_{y_i}$.
+
+We minimize \cref{eq:cost} with minibatch stochastic gradient descent.
+The training data is shuffled every epoch and split into minibatches $\mathcal{B}_t$ of $M = 512$ samples, and each step uses the minibatch gradient $\bm{g}_t$, the mean of the sample gradients over $\mathcal{B}_t$ plus the gradient of the penalty, an unbiased estimate of the full gradient~\cite{goodfellow_2016}.
+The parameters $\bm{\theta}$ are updated by Adam~\cite{kingma_2017}, which scales each parameter's step by running averages of its gradient and squared gradient, corrected for their initialization at zero,
+\begin{align}\label{eq:adam}
+    \bm{m}_t &= \beta_1 \bm{m}_{t-1} + (1 - \beta_1) \bm{g}_t, \nonumber \\
+    \bm{v}_t &= \beta_2 \bm{v}_{t-1} + (1 - \beta_2) \bm{g}_t \odot \bm{g}_t, \nonumber \\
+    \bm{\theta}_{t+1} &= \bm{\theta}_t - \gamma \frac{\bm{m}_t / (1 - \beta_1^t)}{\sqrt{\bm{v}_t / (1 - \beta_2^t)} + \epsilon},
+\end{align}
+with learning rate $\gamma$, $\beta_1 = 0.9$, $\beta_2 = 0.999$ and $\epsilon = 10^{-8}$.
+For the FFNN, we also compare Adam with RMSprop and with gradient descent with momentum, described in project 1~\cite{riseth_2026}.
+
+Training ends by early stopping: after every epoch, we compute the cost on the validation data, and stop when it has not improved for a number of epochs, the patience.
+The weights of the epoch with the lowest validation cost are then restored.
+Early stopping regularizes the model, and it decides the number of epochs, so that only an upper limit has to be set~\cite{goodfellow_2016,geron_2023}.
+
+\subsection{Random forest}\label{subsec:random-forest}
 
 Decision trees partition the feature space into regions and fit a constant prediction within each.
 Building a decision tree can therefore be viewed as a sequence of binary questions.
@@ -104,35 +155,49 @@ A single, fully grown decision tree typically has low bias but high variance.
 By building multiple trees and aggregating their predictions, we can reduce the variance and improve generalization~\cite{hjorth-jensen_2026}.
 This follows the principle of the \textit{wisdom of the crowd}, where combining the predictions of multiple models can yield more robust results than relying on a single predictor~\cite{geron_2023}.
 
-Our experiments utilize classification trees, where each leaf node predict the most frequently occurring class among the training observations in that leaf.
+Our experiments utilize classification trees, where each leaf node predicts the most frequently occurring class among the training observations in that leaf.
 The class proportions within each leaf also provide an estimate of the class probabilities~\cite{hjorth-jensen_2026}.
 
 We grow the trees using recursive binary splitting, proceeding top-down and greedily choosing the best available split at each step.
 At each node, we randomly select a subset of predictors \( \mathcal{M} \subseteq \{ 1, \dots, p \} \).
-We then select a predictor \( x_j, j \in \mathcal{M} \), and a cutpoint \( s \) that minimize the Gini index, searching over all candidate cutpoints for the randomly selected predictors.
-The resulting regions are
+Each pair of a predictor \( x_j \), \( j \in \mathcal{M} \), and a cutpoint \( s \) splits the node's region into
 \begin{equation*}
     R_1(j,s) = \{ X | x_j < s \}, \qquad R_2(j,s) = \{ X | x_j \ge s \}.
 \end{equation*}
 
 The Gini index, commonly referred to as Gini impurity, measures the heterogeneity of class labels within a region and is defined as
 \begin{equation*}
-    G_m = \sum_{k=1}^{K} p_{mk} (1-p_{mk})
-        = 1 - \sum_{k=1}^{K} p_{mk}^2,
+    G_m = \sum_{k=0}^{K-1} p_{mk} (1-p_{mk})
+        = 1 - \sum_{k=0}^{K-1} p_{mk}^2,
 \end{equation*}
-where \( k \) is the number of possible classes and \( p_{mk} \) is the proportion of class \( k \) among the \( N_m \) observations in region \( R_m \),
+where \( K \) is the number of classes and \( p_{mk} \) is the proportion of class \( k \) among the \( N_m \) observations in region \( R_m \),
 \begin{equation*}
     p_{mk} = \frac{1}{N_m} \sum_{i: x_i \in R_m} I (y_i=k),
 \end{equation*}
 where \( I(\cdot) \) is the indicator function.
 The impurity is zero when all observations belong to the same class and reaches its maximum when the classes are equally represented~\cite{hjorth-jensen_2026}.
 
-The Classification and Regression Trees (CART) algorithm, used by scikit-learn for tree construction, selects the split that minimizes the weighted impurity of the resulting regions.
-Specifically, we search for the pair \( (j,s) \) that produces the purest subsets and thus minimizes
+Unlike logistic regression and the FFNN, a tree is thus not fitted by minimizing a global cost function with gradients.
+Instead, the Classification and Regression Trees (CART) algorithm, used by Scikit-Learn, chooses at each node the pair \( (j,s) \) that produces the purest regions, by minimizing their weighted impurity
 \begin{equation*}
-    C(j,s) = \frac{N_1}{N_m} G_1(j,s) + \frac{N_2}{N_m} G_2(j,s),
+    G(j,s) = \frac{N_1}{N_m} G_1(j,s) + \frac{N_2}{N_m} G_2(j,s),
 \end{equation*}
 where \( N_1 \) and \( N_2 \) are the number of observations assigned to the two resulting regions, and \( N_m = N_1 + N_2 \).
+
+A random forest grows each of its trees on a bootstrap sample of the training data, drawn with replacement~\cite{efron_1979}, and predicts the mean of the trees' class probabilities~\cite{breiman_2001}.
+Averaging reduces the variance, but trees grown on similar samples are correlated, which limits the reduction; the random subset of $m = |\mathcal{M}|$ candidate features at each split decorrelates them.
+A small $m$ gives diverse but individually weak trees, and a large $m$ strong but similar ones~\cite{hastie_2017}.
+The size of the trees is limited by a maximum depth or by a minimum number of training samples in each leaf.
+Adding more trees does not cause overfitting, it only reduces the variance of the average with diminishing returns, so the number of trees trades accuracy against cost~\cite{hastie_2017}.
+Class weights enter the forest by weighting the samples in the impurity and in the class proportions of the leaves.
+
+\subsection{Feature importance}\label{subsec:feature-importance}
+
+The impurity importance of a feature, also called the mean decrease in impurity (MDI), sums the impurity decrease $G_m - G(j, s)$ of all splits on the feature, weighted by the fraction of the training samples reaching each split and averaged over the trees of a forest.
+It is free to compute, but it is measured on the training data and favours features with many distinct values~\cite{hastie_2017}.
+The permutation importance is instead the decrease in a validation score when the values of one feature are randomly permuted, which breaks the feature's relation to the target~\cite{breiman_2001}.
+It only needs predictions, so we use it to compare all three models.
+Both measures are distorted by correlated features: when one feature of a strongly correlated block is permuted, the model can fall back on the others, so the permutation importance of each is small even when the block matters, while the impurity importance is split across the block.
 
 \subsection{Evaluation metrics}
 
@@ -156,7 +221,6 @@ We also report the false-positive rate,
     \mathrm{FPR} = \frac{\mathrm{FP}}{\mathrm{FP}+\mathrm{TN}},
 \end{equation*}
 the fraction of benign flows flagged, which sets the number of false alarms an operator must handle.
-We choose \( \tau \) to maximize \( F_1 \) on the validation data.
 
 The precision--recall (PR) curve traces \( \mathcal{P}(\tau) \) against \( \mathcal{R}(\tau) \) as \( \tau \) varies, and the area under it (PR-AUC) summarizes a model over all thresholds.
 Unlike the ROC curve, which plots recall against FPR, it compares the false positives with the true positives rather than with the many true negatives, and is therefore more informative when the negative class dominates.
@@ -169,14 +233,10 @@ where \( \mathcal{P}_n \) and \( \mathcal{R}_n \) are the precision and recall a
 In the family task, the predicted class is the most probable one, and each class \( k \) is in turn treated as the positive class, giving per-class scores such as \( F_{1,k} \).
 We average them with equal weight over the \( K \) classes,
 \begin{equation*}
-    F_{1,\mathrm{macro}} = \frac{1}{K}\sum_{k=1}^{K} F_{1,k},
+    F_{1,\mathrm{macro}} = \frac{1}{K}\sum_{k=0}^{K-1} F_{1,k},
 \end{equation*}
 and likewise for the macro PR-AUC, so that a rare attack family counts as much as benign traffic.
-The weighted average \( \sum_k (N_k/N) F_{1,k} \), where \( N_k \) of the \( N \) flows belong to class \( k \), is instead dominated by the benign class; we report it only for comparison with previous studies~\cite{sharafaldin_2018,maseer_2021}.
-
-In summary, we select hyperparameters by PR-AUC in the binary task and by macro-\( F_1 \) in the family task.
-For the binary task we report PR-AUC, together with \( F_1 \), recall and FPR at the chosen threshold; for the family task, macro-\( F_1 \), macro PR-AUC and the per-class \( F_1 \)-scores.
-We also record the fitting and prediction times and the hardware they were measured on.
+The weighted average \( \sum_k (n_k/n) F_{1,k} \), where \( n_k \) of the \( n \) flows belong to class \( k \), is instead dominated by the benign class; we report it only for comparison with previous studies~\cite{sharafaldin_2018,maseer_2021}.
 
 \section{Dataset and preprocessing}\label{sec:dataset}
 
@@ -219,11 +279,32 @@ Our exploratory analysis revealed several data quality problems, which we remove
     \end{tabular}
 \end{table}
 
-Besides the 15 original labels, we use a binary target (benign or attack) and eight attack families: benign, DoS (Hulk, GoldenEye, slowloris and Slowhttptest), DDoS, PortScan, Brute Force (FTP- and SSH-Patator), Web Attack (three types), Bot, and Rare (Infiltration and Heartbleed, 42 flows).
+Besides the 15 original labels, we use a binary target (benign or attack) and eight families, which group the labels as in \cref{tab:families}.
+The smallest labels, Infiltration and Heartbleed, are too few to learn on their own and form the Rare family.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Attack families and their number of flows in each partition after cleaning.}
+    \label{tab:families}
+    \begin{tabular}{lrrr}
+        \toprule
+        Family & Train & Val. & Test \\
+        \midrule
+        Benign & 1\,448\,302 & 310\,351 & 310\,351 \\
+        DoS & 135\,402 & 29\,015 & 29\,014 \\
+        DDoS & 89\,594 & 19\,199 & 19\,199 \\
+        PortScan & 63\,091 & 13\,519 & 13\,520 \\
+        Brute Force & 6\,400 & 1\,372 & 1\,372 \\
+        Web Attack & 1\,500 & 321 & 322 \\
+        Bot & 1\,364 & 292 & 292 \\
+        Rare & 30 & 6 & 6 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
 
 \subsection{Data split and feature preprocessing}
 
-We split the data into training, validation and test partitions of 70\%, 15\% and 15\%, stratified on the 15 labels with a fixed seed; the Rare family, for example, has 30, 6 and 6 flows.
+We split the data into training, validation and test partitions of 70\%, 15\% and 15\%, stratified on the 15 labels with a fixed seed (\cref{tab:families}).
 All feature transformations below are estimated on the training data only.
 
 We drop the destination port, an identifier rather than a measurement, which acts as a shortcut in the testbed: in the training partition, 76.2\% of the attack flows target port 80, against 10.4\% of the benign flows, and every Infiltration and Heartbleed flow targets port 444.
@@ -238,6 +319,57 @@ The two initial TCP window features get the same transform after their $-1$ sent
 The minimum segment size, with 24 distinct values, is only standardised, and the six binary TCP flags are left unchanged, giving 59 features.
 Since the transform is monotone in each feature, it leaves tree-based models unchanged~\cite{hjorth-jensen_2026}, so all models use the same features.
 The features also form blocks of strongly correlated variables, with 47 pairs having an absolute Pearson correlation above 0.99, which matters when interpreting feature importances.
+
+\section{Experimental setup}\label{sec:setup}
+
+Logistic regression and the FFNN are implemented in NumPy~\cite{harris_2020}, and the random forest is Scikit-Learn's \texttt{RandomForestClassifier}~\cite{pedregosa_2011}.
+Our implementation is verified by unit tests, including comparisons with costs computed by JAX~\cite{bradbury_2018}, and the tuned FFNN is compared with Scikit-Learn's \texttt{MLPClassifier} in the same configuration.
+The code and notebooks are available on GitHub~\cite{riseth_2026b}.
+
+Hyperparameters are tuned on a subsample of 200\,000 training flows, in which every label with fewer than 10\,000 flows is kept in full, which makes the search affordable on a laptop.
+Each configuration is trained once on the subsample and scored on the full validation partition, by PR-AUC in the binary task and by macro-$F_1$ in the family task.
+\Cref{tab:search-space} lists the search spaces; for every model, the class weighting (none or balanced) is searched together with the other hyperparameters.
+Logistic regression and the random forest are tuned by grid search.
+The FFNN has too many hyperparameters for a single grid and is tuned in three stages: the architecture and $\gamma$, then $\gamma$ and $\lambda$, and finally the activation and optimizer, each changed on its own with $\gamma$ re-tuned.
+Both networks use minibatches of 512 flows and early stopping with a patience of 20 (logistic regression) or 10 (FFNN) epochs.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Hyperparameter search spaces. The class weighting, none or balanced, is crossed with the first stage of each search.}
+    \label{tab:search-space}
+    \begin{tabular}{llp{0.42\columnwidth}}
+        \toprule
+        Model & Hyperparameter & Values \\
+        \midrule
+        Logistic & $\gamma$ & $10^{-4}, 3 \cdot 10^{-4}, \dots, 10^{-1}$ \\
+        regression & $\lambda$ & $0, 10^{-6}, 10^{-5}, \dots, 10^{-2}$ \\
+        \midrule
+        FFNN, stage 1 & Hidden layers & 1--3 layers of 32, 64 or 128 nodes \\
+         & $\gamma$ & $10^{-4}, 3 \cdot 10^{-4}, \dots, 10^{-2}$ \\
+        FFNN, stage 2 & $\gamma$ & best from stage 1 and its neighbours \\
+         & $\lambda$ & $0, 10^{-6}, 10^{-5}, \dots, 10^{-3}$ \\
+        FFNN, stage 3 & Activation & ReLU, leaky ReLU, sigmoid \\
+         & Optimizer & Adam, RMSprop, momentum \\
+        \midrule
+        Random & Features per split & 4, 8, 15, 30 \\
+        forest & Min.\ leaf size & 1, 2, 4, 8, 16 \\
+         & Max.\ depth & 2, 4, 6, 8, 12, 16, 24, none \\
+         & Trees & 1 to 500 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+The best configurations often differ by less than the variation between training runs, so the three best of each search are re-run with three seeds, and the one with the highest mean score is chosen.
+For the FFNN architecture, we choose the smallest network within one seed standard deviation of the best.
+The forest's trees are grown until the minimum leaf size, since limiting the depth did not help, and its number of trees is the smallest from which every larger forest scores within one seed standard deviation of 500 trees.
+In the binary task, the decision threshold is the one that maximises $F_1$ on the validation partition.
+
+The chosen models are trained on the full training partition of 1.75 million flows with three seeds, and evaluated once on the test partition; we report the mean and standard deviation over the seeds.
+The networks still stop early on the validation partition, and each seed chooses its own threshold.
+The subsample over-represents the small labels about ninefold, so a model tuned without class weights would weight them far less on the full data than during tuning.
+These models are therefore trained with sample weights proportional to each flow's probability of being in the subsample, which give the full partition the class mix of the subsample; balanced weights equalise the classes whatever their mix and need no correction.
+A minimum leaf size, being an absolute count, constrains the trees less on the full data.
+All times are measured on an Apple M4 with 10 cores; the forest trains its trees in parallel on all cores, while our networks run on NumPy.
 
 \section{Results \& Discussion}\label{sec:results}
 % \subsection{Critical evaluation}
@@ -256,7 +388,7 @@ The features also form blocks of strongly correlated variables, with 47 pairs ha
 \appendix
 \subsection{LLM declaration}\label{app:llm-declaration}
 
-We used Claude (Anthropic), mainly Claude Opus 5.5 through the Claude Code command-line tool, in November and December 2026; the optimizers vendored from project 1 were written with Claude in September 2026.
+We used Claude (Anthropic), mainly Claude Opus 5.5 through the Claude Code command-line tool, in November and December 2026.
 \Cref{tab:llm} lists what it was used for.
 Every source file with LLM-written code says so in its docstring, under the heading ``LLM-assisted''.
 % TODO (author): check the statement below.
@@ -271,13 +403,12 @@ The research questions, the dataset and the choice of methods are the author's, 
         Part & Use \\
         \midrule
         Data pipeline & Wrote the feature preprocessing and the tuning subsample from plans discussed with the author, based on the author's exploratory analysis. \\
-        Optimizers (project 1) & Provided the framework of the optimizer base class and the learning-rate schedules; the author implemented the update rules. \\
-        Neural network (project 2) & Wrapped the author's activation and loss functions in layer classes, and completed the author's draft of the learning-rate schedules and early stopping. \\
+        Optimizers & Provided the framework of the optimizer base class and the learning-rate schedules; the author implemented the update rules. \\
+        Neural network & Wrapped the author's activation and loss functions in layer classes, and completed the author's draft of the learning-rate schedules and early stopping. \\
         Classifiers & Generalised the author's logistic regression from project 2 to the FFNN classifier, and added class and sample weights, following the author's design. \\
         Evaluation and experiments & Wrote the evaluation (metrics, threshold choice) and experiment (grid search, saving of results and figures) modules from the protocol discussed with the author. \\
         Tests & Wrote most of the unit tests, including the JAX reference costs for the network. \\
         Notebooks & Wrote the FFNN, random forest and final notebooks and the class-weight choice in the logistic regression notebook, from search designs discussed with the author; drafted the key insights of the random forest notebook. \\
-        Experimental design & Discussed the design of the experiments, such as the staged FFNN search, the selection metrics, the seed checks and the class weighting. \\
         % TODO (author): complete the report row.
         Report & Gave feedback on drafts and condensed the evaluation metrics section. \\
         \bottomrule

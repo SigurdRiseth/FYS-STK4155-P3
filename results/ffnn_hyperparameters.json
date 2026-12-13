@@ -6,26 +6,25 @@
     "lam": 0.0,
     "activation": "relu",
     "optimizer": "adam",
-    "class_weight": "balanced",
     "seed": 42,
     "hidden_layers": [
       32,
       32,
       32
     ],
+    "class_weight": "balanced",
     "lr": 0.003
   },
   "family": {
-    "lam": 0.0,
+    "lam": 0.0001,
     "activation": "relu",
     "optimizer": "adam",
-    "class_weight": null,
     "seed": 42,
     "hidden_layers": [
       32,
-      32,
       32
     ],
-    "lr": 0.0003
+    "class_weight": null,
+    "lr": 0.001
   }
 }

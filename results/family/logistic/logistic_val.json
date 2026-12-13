@@ -1,7 +1,7 @@
 {
   "name": "family/logistic/logistic_val",
-  "created": "2026-12-12T11:12:33+00:00",
-  "git_commit": "f467a15bc0870eac2f6d90b220e5d7f84f5caab4-dirty",
+  "created": "2026-12-13T13:05:49+00:00",
+  "git_commit": "0bea43eaad4394853d6e1b67c15d5c2318e70cc5-dirty",
   "metadata": {
     "partition": "val",
     "training": "tuning subsample",
