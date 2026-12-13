@@ -1,6 +1,6 @@
 # FYS-STK4155-P3
 
-Binary classification on CICIDS2017 using logistic regression, feed-forward neural networks, and random forests.
+Network intrusion detection on CICIDS2017: binary (benign or attack) and attack-family classification with logistic regression and a feed-forward neural network (our own implementations) and a random forest (Scikit-Learn).
 Coursework for FYS-STK4155 at the University of Oslo (UiO).
 
 ## Project structure
@@ -10,7 +10,7 @@ Coursework for FYS-STK4155 at the University of Oslo (UiO).
 ├── src/fys_stk4155_p3/   # importable package — all reusable logic lives here
 ├── tests/                # pytest test suite, mirrors src/ structure
 ├── scripts/              # thin runnable entry points (data download, experiments)
-├── notebooks/            # exploratory Jupyter notebooks (outputs stripped on commit)
+├── notebooks/            # EDA, tuning and final evaluation (outputs stripped on commit)
 ├── data/                 # raw/processed data — gitignored, see data/README.md
 ├── docs/                 # report, write-up, figures
 └── .github/workflows/    # CI: pre-commit hooks + tests on every push/PR
@@ -48,11 +48,29 @@ suite on every push and pull request.
 - Set and log random seeds explicitly wherever randomness is involved
   (train/test splits, weight init, bootstrapping) — don't rely on global
   state.
-- Notebooks are for exploration only; code meant to produce a reported
-  result belongs in `src/` (tested) and is invoked from a script, so the
-  result can be regenerated deterministically from a single command.
+- Reusable code lives in `src/` and is tested; the notebooks only call it
+  and run the experiments.
 - Raw data is never committed — `data/README.md` documents how to (re)obtain
   it.
+
+## Reproducing the results
+
+1. Download the data and run `make data`, see `data/README.md`.
+2. Run the notebooks in order:
+
+   | Notebook | Writes |
+   |---|---|
+   | `01_eda.ipynb` | exploratory analysis of the data |
+   | `02_logistic.ipynb` | `results/logistic_hyperparameters.json`, `results/{task}/logistic/` |
+   | `03_ffnn.ipynb` | `results/ffnn_hyperparameters.json`, `results/{task}/ffnn/` |
+   | `04_random_forest.ipynb` | `results/random_forest_hyperparameters.json`, `results/{task}/random_forest/` |
+   | `05_final.ipynb` | test results in `results/{task}/final/`, `results/hardware.json` |
+
+   Notebooks 02–04 tune on the training and validation partitions, and 04
+   compares against the validation results of 02 and 03. Only 05 loads the
+   test partition, using the hyperparameters saved by 02–04.
+
+Figures are written to `docs/figures/` (gitignored) for the report in `docs/main.tex`.
 
 ## License
 
