@@ -142,7 +142,7 @@ def test_evaluate_model_uses_model_classes_or_override() -> None:
     model = FixedModel(proba, np.array(FAMILIES))
     assert evaluate_model(model, np.zeros((50, 1)), y).summary() == expected
 
-    # XGBoost trained on integer-encoded labels: map its columns to the class names.
+    # A model trained on integer-encoded labels: map its columns to the class names.
     encoded = FixedModel(proba, np.arange(3))
     result = evaluate_model(encoded, np.zeros((50, 1)), y, classes=FAMILIES)
     assert result.summary() == expected

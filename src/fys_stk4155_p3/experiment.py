@@ -79,7 +79,7 @@ class TaskData:
         return np.unique(self.y_train)
 
     def encode(self, y: NDArray) -> NDArray[np.int_]:
-        """Index of each label in ``classes``, for models such as XGBoost that need it."""
+        """Index of each label in ``classes``, for models that need integer labels."""
         indices = np.searchsorted(self.classes, y)
         if np.any(indices >= len(self.classes)) or np.any(self.classes[indices] != y):
             raise ValueError("y contains labels that are not in the training targets.")
@@ -243,7 +243,7 @@ def save_results(
     """Write an evaluation to ``results_dir/<name>.json``.
 
     Args:
-        name: File name without extension, such as "binary/xgboost_test".
+        name: File name without extension, such as "binary/ffnn/ffnn_val".
         evaluation: The evaluation to save.
         results_dir: Directory to write to.
         **metadata: Anything else to record, such as the hyperparameters, the seed, the

@@ -3,7 +3,7 @@
 Wraps ``FFNN`` with what a classifier needs on top of the network: encoding the class
 labels as targets, class weights against imbalance, and turning the logits into class
 probabilities. It has the same ``fit`` / ``predict`` / ``predict_proba`` interface as the
-Scikit-Learn and XGBoost classifiers, so all methods can be evaluated by the same code.
+Scikit-Learn classifiers, so all methods can be evaluated by the same code.
 
 For two classes the network has a single output and is trained with the binary cross
 entropy (sigmoid); for more it has one output per class and is trained with the
@@ -52,8 +52,8 @@ def balanced_class_weights(y: NDArray) -> tuple[NDArray, NDArray[np.float64]]:
 def balanced_sample_weights(y: NDArray) -> NDArray[np.float64]:
     """Weight of each sample: the balanced weight of its class, see ``balanced_class_weights``.
 
-    For models that take per-sample weights but no class weights, such as XGBoost, so
-    that every model is trained with the same weighting.
+    For models that take per-sample weights but no class weights, such as Scikit-Learn's
+    ``MLPClassifier``, so that every model is trained with the same weighting.
 
     Args:
         y: Class labels, shape (n_samples,).

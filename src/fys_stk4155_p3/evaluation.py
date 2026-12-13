@@ -1,6 +1,6 @@
 """Shared evaluation of the classifiers on a validation or test partition.
 
-Every model (logistic regression, the FFNN, the random forest and XGBoost) exposes
+Every model (logistic regression, the FFNN and the random forest) exposes
 ``predict_proba`` and ``classes_``, so all of them are evaluated by the same function
 from their predicted class probabilities. The threshold-free metric is the area under
 the precision-recall curve (PR-AUC, computed as the average precision), which is
@@ -256,8 +256,8 @@ def evaluate_model(
         y_true: True class labels, shape (n_samples,).
         threshold: Decision threshold for the binary task, see ``evaluate``.
         classes: Labels of the columns of ``predict_proba``, if they differ from
-            ``model.classes_``; for example the class names when XGBoost was trained
-            on integer-encoded labels.
+            ``model.classes_``; for example the class names when the model was
+            trained on integer-encoded labels.
 
     Returns:
         The evaluation.

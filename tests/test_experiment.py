@@ -17,7 +17,6 @@ import numpy as np
 import pandas as pd
 import pytest
 from sklearn.linear_model import LogisticRegression as SkLogisticRegression
-from xgboost import XGBClassifier
 
 from fys_stk4155_p3.data.preprocess import FLAG_COLUMNS
 from fys_stk4155_p3.evaluation import evaluate_model
@@ -113,16 +112,6 @@ def test_grid_search_scores_every_combination(data_dir: Path) -> None:
     best = fit_logistic({"C": results.loc[0, "C"]}, data)
     expected = evaluate_model(best, data.X_val, data.y_val).summary()
     assert results.loc[0, "pr_auc"] == pytest.approx(expected["pr_auc"])
-
-
-def test_grid_search_works_with_integer_encoded_xgboost(data_dir: Path) -> None:
-    data = load_task("family", data_dir=data_dir)
-
-    def fit_xgboost(params: dict, data: TaskData) -> XGBClassifier:
-        return XGBClassifier(n_estimators=5, **params).fit(data.X_train, data.encode(data.y_train))
-
-    results = grid_search(fit_xgboost, {"max_depth": [2, 3]}, data, score="macro_f1")
-    assert len(results) == 2
 
 
 def test_grid_search_records_early_stopping(data_dir: Path) -> None:
