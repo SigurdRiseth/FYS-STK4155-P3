@@ -1,0 +1,18 @@
+{
+  "binary": {
+    "n_estimators": 50,
+    "max_depth": null,
+    "seed": 42,
+    "max_features": 15,
+    "min_samples_leaf": 4,
+    "class_weight": null
+  },
+  "family": {
+    "n_estimators": 50,
+    "max_depth": null,
+    "seed": 42,
+    "max_features": 30,
+    "min_samples_leaf": 2,
+    "class_weight": null
+  }
+}
