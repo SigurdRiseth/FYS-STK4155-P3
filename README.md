@@ -1,9 +1,17 @@
-# FYS-STK4155-P3
+# FYS-STK4155 – Project 3
 
 Network intrusion detection on CICIDS2017: binary (benign or attack) and attack-family classification with logistic regression and a feed-forward neural network (our own implementations) and a random forest (Scikit-Learn).
 Coursework for FYS-STK4155 at the University of Oslo (UiO).
 
+The report is [`docs/main.pdf`](docs/main.pdf).
+Much of the code is reused from [FYS-STK4155-P1](https://github.com/SigurdRiseth/FYS-STK4155-P1) and [FYS-STK4155-P2](https://github.com/SigurdRiseth/FYS-STK4155-P2).
+
+**Author:** Sigurd Riseth
+
 ## Project structure
+
+The project text asks for the code in a folder named `Code`; here it lives in `src/` (the
+Python package) and `notebooks/` (the notebooks that reproduce the results).
 
 ```
 .
@@ -40,18 +48,6 @@ uv run pre-commit install  # enable git hooks (lint, format, nbstripout, mypy, g
 CI (`.github/workflows/ci.yml`) runs `uv sync --locked` (fails if `uv.lock`
 is out of sync with `pyproject.toml`), all pre-commit hooks, and the test
 suite on every push and pull request.
-
-## Reproducibility
-
-- Dependencies are pinned via `uv.lock`; always use `uv run`/`uv sync`
-  rather than an ad hoc environment.
-- Set and log random seeds explicitly wherever randomness is involved
-  (train/test splits, weight init, bootstrapping) — don't rely on global
-  state.
-- Reusable code lives in `src/` and is tested; the notebooks only call it
-  and run the experiments.
-- Raw data is never committed — `data/README.md` documents how to (re)obtain
-  it.
 
 ## Reproducing the results
 
