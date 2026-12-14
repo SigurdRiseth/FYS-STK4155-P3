@@ -32,7 +32,7 @@ data/*
 
 # LaTeX build files
 docs/figures/
-docs/main.pdf
+!docs/main.pdf
 *.aux
 *.bcf
 *.fdb_latexmk
