@@ -11,6 +11,7 @@
 \usepackage[hidelinks]{hyperref}
 \usepackage{cleveref}
 \usepackage{booktabs}
+\usepackage{tabularx}
 
 \begin{document}
 
@@ -244,7 +245,7 @@ We average them with equal weight over the \( K \) classes,
 and likewise for the macro PR-AUC, so that a rare attack family counts as much as benign traffic.
 The weighted average \( \sum_k (n_k/n) F_{1,k} \), where \( n_k \) of the \( n \) flows belong to class \( k \), is instead dominated by the benign class; we report it only for comparison with previous studies~\cite{sharafaldin_2018,maseer_2021}.
 
-\section{Dataset and preprocessing}\label{sec:dataset}
+\section{Dataset \& preprocessing}\label{sec:dataset}
 
 \subsection{CICIDS2017}
 
@@ -588,33 +589,89 @@ Since the small families remain the weak point of every model, cost-sensitive th
 \printbibliography
 
 \appendix
-\subsection{LLM declaration}\label{app:llm-declaration}
+\subsection{Use of AI/LLM Tools}\label{app:llm-declaration}
 
-We used Claude (Anthropic), mainly Claude Opus 5.5 through the Claude Code command-line tool, in November and December 2026.
-\Cref{tab:llm} lists what it was used for.
-Every source file with LLM-written code says so in its docstring, under the heading ``LLM-assisted''.
-% TODO (author): check the statement below.
-The research questions, the dataset and the choice of methods are the author's, and the author reviewed, ran and tested all code.
+Large language models were used throughout this project, following the course guidelines, which also define the contribution levels below.
+All code was tested, and all derivations were checked by the author.
+
+\subsubsection{Tools used}
+\begin{itemize}
+    \item Claude Code (Opus 5.5, accessed via the command-line interface, November--December 2026)
+    \item ChatGPT (various models, accessed via the web, December 2026)
+\end{itemize}
+
+Claude Code was used as a coding assistant with access to the repository.
+It wrote the preprocessing, the tuning subsample, the evaluation and experiment code and most of the tests, generalized the author's logistic regression from Project~2 to the FFNN classifier, and wrote the FFNN, random forest and final notebooks from designs discussed with the author (\cref{tab:code-generation}).
+It also diagnosed methodological problems in the experiments, such as the mismatch in class mix between the tuning subsample and the full training data, and drafted the key insights of the notebooks.
+For the report, it reviewed drafts and suggested how to rewrite parts of the text.
+ChatGPT was sometimes used to ask for feedback on sections of the report and to discuss results.
+
+\subsubsection{Text Writing and Editing}
+
+\Cref{tab:llm-writing-contribution} gives the contribution level for each part of the report.
+LLMs were used as a reviewer, flagging logical mistakes, repetition, spelling mistakes and similar.
 
 \begin{table}[htbp]
     \centering
-    \caption{Use of LLMs in the project.}
-    \label{tab:llm}
-    \begin{tabular}{p{0.24\columnwidth}p{0.66\columnwidth}}
+    \caption{LLM contribution to text writing and editing (levels 0--3).}
+    \label{tab:llm-writing-contribution}
+    {\footnotesize
+    \begin{tabularx}{\columnwidth}{@{}lcX@{}}
         \toprule
-        Part & Use \\
+        \textbf{Section} & \textbf{Level} & \textbf{Notes} \\
         \midrule
-        Data pipeline & Wrote the feature preprocessing and the tuning subsample from plans discussed with the author, based on the author's exploratory analysis. \\
-        Optimizers & Provided the framework of the optimizer base class and the learning-rate schedules; the author implemented the update rules. \\
-        Neural network & Wrapped the author's activation and loss functions in layer classes, and completed the author's draft of the learning-rate schedules and early stopping. \\
-        Classifiers & Generalised the author's logistic regression from project 2 to the FFNN classifier, and added class and sample weights, following the author's design. \\
-        Evaluation and experiments & Wrote the evaluation (metrics, threshold choice) and experiment (grid search, saving of results and figures) modules from the protocol discussed with the author. \\
-        Tests & Wrote most of the unit tests, including the JAX reference costs for the network. \\
-        Notebooks & Wrote the FFNN, random forest and final notebooks and the class-weight choice in the logistic regression notebook, from search designs discussed with the author; drafted the key insights of the random forest notebook. \\
-        % TODO (author): complete the report row.
-        Report & Gave feedback on drafts and condensed the evaluation metrics section. \\
+        % Levels above 1 are not allowed by the course
+        Abstract & 1 & Language editing and clarity improvement \\
+        Introduction & 1 & Language editing and feedback on logical flow \\
+        Theory \& Methods & 1 & Language editing and shortening repetitive theory from previous reports \\
+        Dataset \& Preprocessing & 1 & Language editing and restructuring; suggested the family table \\
+        Experimental Setup & 1 & Language editing \\
+        Results and discussion & 1 & Language editing and suggestion of structure/skeleton \\
+        Conclusion & 1 & Language editing \\
+        Appendices & 3 & Language editing and wrote \cref{tab:code-generation} from session context \\
         \bottomrule
-    \end{tabular}
+    \end{tabularx}}
 \end{table}
+
+\subsubsection{Code generation and assistance}
+\Cref{tab:code-generation} gives the level for each source file (levels 0--4).
+Functions with level 2 or above carry an \texttt{LLM-assisted} tag in their
+docstring.
+
+\begin{table*}[htbp]
+    \centering
+    \caption{LLM contribution to each code file and notebook (levels 0--4). Source files are
+    given relative to \texttt{src/fys\_stk4155\_p3/}.}
+    \label{tab:code-generation}
+    {\footnotesize
+    \begin{tabularx}{\textwidth}{@{}l c X@{}}
+        \toprule
+        \textbf{File} & \textbf{Level} & \textbf{Description} \\
+        \midrule
+        % TODO (author): verify the level of 01_eda.ipynb.
+        \texttt{notebooks/01\_eda.ipynb} & 0 & Written independently. \\
+        \texttt{notebooks/02\_logistic.ipynb} & 3 & Notebook structure and grid by the author; Claude added the search over the class weighting and its helpers, and drafted the key insights. \\
+        \texttt{notebooks/03\_ffnn.ipynb} & 4 & Wrote the notebook from the staged search designed with the author, including the comparison with Scikit-Learn, and drafted the key insights. \\
+        \texttt{notebooks/04\_random\_forest.ipynb} & 4 & Wrote the notebook from the search designed with the author, and drafted the key insights. \\
+        \texttt{notebooks/05\_final.ipynb} & 4 & Wrote the notebook from the evaluation protocol discussed with the author, and drafted the key insights. \\
+        \midrule
+        \texttt{data/cleaning.py}, \texttt{data/load.py}, \texttt{data/merging.py}, \texttt{scripts/prepare\_data.py} & 0 & Written independently. \\
+        \texttt{data/preprocess.py} & 4 & Wrote the preprocessing from a plan based on the author's exploratory analysis. \\
+        \texttt{data/split.py} & 3 & The split is the author's; Claude wrote the tuning subsample and the sample weights that correct its class mix. \\
+        \texttt{evaluation.py} & 4 & Wrote the evaluation and the threshold choice from the plan discussed with the author. \\
+        \texttt{experiment.py} & 4 & Wrote the shared experiment code (data loading, grid search, saving of results and figures) from the protocol discussed with the author. \\
+        \texttt{metrics.py} & 0 & Written independently, largely imported from Project~1. \\
+        \texttt{models/classifier.py} & 4 & Generalised the author's logistic regression from Project~2 to hidden layers, and added class and sample weights. \\
+        \texttt{models/logistic.py} & 4 & Written from the author's specification, then reduced to a special case of the FFNN classifier. \\
+        \texttt{nn/activations.py} & 3 & Functions written independently; Claude made them into classes. \\
+        \texttt{nn/layers.py} & 0 & Written independently. \\
+        \texttt{nn/losses.py} & 3 & Functions written independently; Claude made them into classes and added sample weights. \\
+        \texttt{nn/network.py} & 2 & Completed the author's draft of the learning rate schedules and early stopping, and added sample weights. \\
+        \texttt{optimization/optimizers.py} & 3 & Claude provided the base class framework; the author implemented the update rules. \\
+        \texttt{optimization/schedules.py} & 4 & Wrote the learning rate schedule factories. \\
+        \texttt{utils/logger.py} & 0 & Written independently. \\
+        \bottomrule
+    \end{tabularx}}
+\end{table*}
 
 \end{document}
