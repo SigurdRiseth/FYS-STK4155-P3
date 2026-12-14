@@ -29,7 +29,13 @@
 \maketitle
 
 \begin{abstract}
-...
+Intrusion detection systems must find rare attacks in large volumes of benign network traffic, which makes accuracy a misleading measure of success.
+We compare logistic regression and a feed-forward neural network, both implemented from scratch, with a random forest on the CICIDS2017 dataset, for detecting attacks and for identifying their family among eight classes.
+The models are tuned on a subsample of the training data, with the class weighting treated as a hyperparameter, and evaluated on a held-out test set by the area under the precision-recall curve, the false positive rate and macro-averaged scores.
+The nonlinear models nearly eliminate the errors of logistic regression in detecting attacks, with about ten times fewer false alarms.
+The random forest is best on both tasks, and the gap widens when attacks must be told apart: its macro-$F_1$ score of 0.945 compares with 0.865 for the neural network and 0.840 for logistic regression, mainly because it handles the smallest families far better.
+Balanced class weights never clearly helped and badly hurt both networks in the family task.
+The scores may, however, be optimistic, since the random split places flows from the same attack sessions in both training and test data.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -59,7 +65,7 @@ Each is applied to two tasks: detecting attacks (benign versus attack) and ident
 We ask how much a nonlinear model gains over a linear one, and whether the gain is larger when attacks must be told apart than when they only need to be detected.
 Rather than assuming that reweighting the classes helps against the imbalance, we treat the class weighting as a hyperparameter.
 All models are tuned on a subsample of the training data and evaluated once on a held-out test set, over three seeds.
-Beyond the scores, we compare which features the models rely on and what they cost to train and use.
+Beyond the scores, we compare which features the models rely on.
 
 The rest of this report is structured as follows: \cref{sec:theory} presents the theory and methods used in our solution; \cref{sec:dataset} presents the dataset and the cleaning, preprocessing and split we have chosen to apply to it; \cref{sec:setup} describes the hyperparameter search and the final evaluation; lastly, \cref{sec:results} presents and discusses the results and \cref{sec:conclusion} our conclusions.
 Our usage of large language models in this project is presented in appendix~\ref{app:llm-declaration}.
@@ -194,7 +200,7 @@ Class weights enter the forest by weighting the samples in the impurity and in t
 \subsection{Feature importance}\label{subsec:feature-importance}
 
 The impurity importance of a feature, also called the mean decrease in impurity (MDI), sums the impurity decrease $G_m - G(j, s)$ of all splits on the feature, weighted by the fraction of the training samples reaching each split and averaged over the trees of a forest.
-It is free to compute, but it is measured on the training data and favours features with many distinct values~\cite{hastie_2017}.
+It is free to compute, but it is measured on the training data and favors features with many distinct values~\cite{hastie_2017}.
 The permutation importance is instead the decrease in a validation score when the values of one feature are randomly permuted, which breaks the feature's relation to the target~\cite{breiman_2001}.
 It only needs predictions, so we use it to compare all three models.
 Both measures are distorted by correlated features: when one feature of a strongly correlated block is permuted, the model can fall back on the others, so the permutation importance of each is small even when the block matters, while the impurity importance is split across the block.
@@ -316,7 +322,7 @@ Most features are heavy-tailed, spanning up to eight orders of magnitude, and we
 \end{equation}
 where $\mu_j$ and $\sigma_j$ are the mean and standard deviation of $\log(1 + x_j)$ over the training data.
 The two initial TCP window features get the same transform after their $-1$ sentinel is set to zero and recorded in a binary indicator.
-The minimum segment size, with 24 distinct values, is only standardised, and the six binary TCP flags are left unchanged, giving 59 features.
+The minimum segment size, with 24 distinct values, is only standardized, and the six binary TCP flags are left unchanged, giving 59 features.
 Since the transform is monotone in each feature, it leaves tree-based models unchanged~\cite{hjorth-jensen_2026}, so all models use the same features.
 The features also form blocks of strongly correlated variables, with 47 pairs having an absolute Pearson correlation above 0.99, which matters when interpreting feature importances.
 
@@ -362,15 +368,13 @@ Both networks use minibatches of 512 flows and early stopping with a patience of
 The best configurations often differ by less than the variation between training runs, so the three best of each search are re-run with three seeds, and the one with the highest mean score is chosen.
 For the FFNN architecture, we choose the smallest network within one seed standard deviation of the best.
 The forest's trees are grown until the minimum leaf size, since limiting the depth did not help, and its number of trees is the smallest from which every larger forest scores within one seed standard deviation of 500 trees.
-In the binary task, the decision threshold is the one that maximises $F_1$ on the validation partition.
+In the binary task, the decision threshold is the one that maximizes $F_1$ on the validation partition.
 
 The chosen models are trained on the full training partition of 1.75 million flows with three seeds, and evaluated once on the test partition; we report the mean and standard deviation over the seeds.
 The networks still stop early on the validation partition, and each seed chooses its own threshold.
 The subsample over-represents the small labels about ninefold, so a model tuned without class weights would weight them far less on the full data than during tuning.
 These models are therefore trained with sample weights proportional to each flow's probability of being in the subsample, which give the full partition the class mix of the subsample; balanced weights equalize the classes whatever their mix and need no correction.
 A minimum leaf size, being an absolute count, constrains the trees less on the full data.
-All times are measured on an Apple M4 with 10 cores; the forest trains its trees in parallel on all cores, while our networks run on NumPy.
-
 \section{Results \& Discussion}\label{sec:results}
 
 \subsection{Tuning}
@@ -423,7 +427,7 @@ Only the binary FFNN therefore uses balanced weights, chosen by a margin well wi
 \end{table}
 
 The other hyperparameters matter less (\cref{tab:chosen}).
-Little regularisation is needed: with 200\,000 flows and at most a few thousand parameters, the networks barely overfit, and only the family FFNN uses a small penalty.
+Little regularization is needed: with 200\,000 flows and at most a few thousand parameters, the networks barely overfit, and only the family FFNN uses a small penalty.
 The FFNN's architecture barely matters, so the smallest networks within the seed noise of the best are chosen, and the forest needs neither a depth limit nor more than 50 trees.
 The family task is much noisier than the binary one, mainly because each of the 6 Rare validation flows moves the macro-$F_1$ score noticeably, so its tuning choices are less certain.
 Scikit-Learn's \texttt{MLPClassifier} in the same configuration agrees closely with our FFNN in the binary task, and scores somewhat higher in the family task, by about two Rare flows.
@@ -514,23 +518,72 @@ Missing an attack is the worse error, since an attack assigned the wrong family 
 \end{figure}
 
 \subsection{Feature importance}
-%- Figure: final_family_importance.pdf.
-%- Discussion:
-%  - The forest relies on about 10 features and the FFNN on about 35, with a rank correlation of 0.52.
-%  - Logistic regression's importances can't be compared, because its correlated features cancel each other out.
-%  - The TCP window-size features may identify the testbed's machines rather than the attacks. This links to E and F.
+
+\Cref{fig:final_family_importance} shows the permutation importance of each model in the family task: the decrease in the validation macro-$F_1$ score when one feature is permuted, for the first seed.
+The forest depends on few features: only 10 lower its macro-$F_1$ score by more than 0.01 when permuted on their own, against 35 for the FFNN.
+The two models largely agree on which features matter, with a rank correlation of 0.52.
+Since a correlated feature can stand in for a permuted one, a feature with a small importance may still be used; the counts only include the features that matter on their own.
+
+\begin{figure*}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{figures/final/final_family_importance.pdf}
+    \caption{Permutation importance of the ten most important features of each model in the family task, for the first seed: the decrease in the validation macro-$F_1$ score when the feature is permuted, as the mean over five permutations, with the standard deviation in gray.
+        Note the different horizontal scales.}
+    \label{fig:final_family_importance}
+\end{figure*}
+
+Logistic regression behaves the opposite way: 57 features lower its macro-$F_1$ score by more than 0.01, and its ranking is unrelated to those of the other models.
+Without a penalty, it fits correlated features with large weights of opposite sign that largely cancel; in the binary model, for example, the nearly identical average packet size and mean packet length get coefficients of $+22$ and $-17$.
+Permuting one such feature leaves the other uncancelled, which inflates its importance rather than hiding it, so these importances say more about the fit than about the features.
+
+For both the forest and the FFNN, the initial TCP window sizes are among the most important features, as \textcite{sharafaldin_2018} also found for the brute force and web attacks.
+The initial window size depends on the operating system and the tool that opens the connection, so the models may partly recognise the testbed's attacking machines rather than the attacks themselves.
 
 \subsection{Comparison with previous work}
 %- Compare your weighted F1 (0.999 for the forest on the family task) with Maseer et al. and Sharafaldin et al.
 %- Then explain why the comparison is only rough: different cleaning, a different split, and weighted F1 hides the small classes. This is also a good place to argue for macro metrics.
 
-\subsection{Limitations}
-%- Random split. The flows are split at random, so flows from the same attack session end up in both training and test, which makes the scores optimistic. This is the most important limitation to state; a split by day would be the honest test.
-%- The dataset. It is from 2017, and Engelen et al. found labelling errors in it.
-%- Tuning on the subsample. The hyperparameters were tuned on the subsample and the class mix was corrected afterwards. One sentence, pointing back to Setup.
-%- Few test flows in Rare. With 6 flows, one split and three seeds, the uncertainty of the small classes is underestimated.
+\Cref{tab:comparison} compares our random forest in the binary task with the random forests of \textcite{sharafaldin_2018} and \textcite{maseer_2021}, as support-weighted averages over the classes.
+Our scores are slightly higher, but the comparison is only approximate.
+The tasks differ: \textcite{maseer_2021} use only the web attack traffic, with four classes, while \textcite{sharafaldin_2018} do not state theirs.
+The studies also clean and split the data differently, and our scores are measured after removing duplicate records, 11\% of the flows, which could otherwise appear in both the training and test data.
+More importantly, support-weighted averages are dominated by the benign traffic, so scores this close to one say little about the small attack families; in the family task, the same forest's weighted $F_1$ score of 0.999 corresponds to a macro-$F_1$ score of 0.945, which is why we focus on macro averages.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Support-weighted test precision, recall and $F_1$ score of random forests on CICIDS2017.}
+    \label{tab:comparison}
+    \begin{tabular}{lccc}
+        \toprule
+        & Precision & Recall & $F_1$-score \\
+        \midrule
+        Ours & $0.9991$ & $0.9991$ & $0.9991$ \\
+        \textcite{maseer_2021} & $0.9956$ & $0.9954$ & $0.9955$ \\
+        \textcite{sharafaldin_2018} & $0.98$ & $0.97$ & $0.97$ \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\subsection{Limitations}\label{subsec:limitations}
+
+Our partitions are a random split of the flows, so flows from the same attack session, often near copies of each other, appear in both the training and test data.
+The test scores therefore measure how well the models recognize attacks they have already seen variants of, not new attacks; a split by day or by attack, holding out whole sessions, would be a harder and more honest test.
+The dataset adds further caveats: it was captured in a single testbed in 2017, it contains labelling errors~\cite{engelen_2021}, and features such as the initial TCP window sizes may identify the testbed's machines rather than the attacks, so the scores need not carry over to other networks or newer attacks.
+Finally, our uncertainties are underestimated for the small families: the standard deviations cover only three seeds on one split, and the Rare family has only 6 test flows.
 
 \section{Conclusion}\label{sec:conclusion}
+
+We compared logistic regression and an FFNN, both implemented from scratch, with a random forest on CICIDS2017, both for detecting attacks and for identifying their family, using macro-averaged metrics because of the class imbalance.
+The nonlinear models nearly eliminate logistic regression's errors in the binary task, with about ten times fewer false alarms.
+The gap between the models widens in the family task, so telling attacks apart is where the choice of model matters.
+The random forest is best on both tasks, mainly because it handles the small Bot and Rare families far better.
+Balanced class weights never clearly helped and badly hurt both networks in the family task; in the binary task, tuning the decision threshold sets the trade-off between precision and recall that the weights would shift.
+The forest relies on few features, led by the initial TCP window sizes.
+
+These results come with caveats.
+Our random split places flows from the same attack sessions in both the training and test data, and the dataset is from a single testbed, with known labelling errors.
+A natural next step is therefore to hold out whole days or attack sessions, to test whether the models detect attacks they have not seen, and to repeat the comparison on a corrected or newer dataset, such as the corrected CICIDS2017 of \textcite{engelen_2021}, to see whether the reliance on the TCP window sizes holds up.
+Since the small families remain the weak point of every model, cost-sensitive thresholds per family are a further option, given that class weighting did not work.
 
 \printbibliography
 
