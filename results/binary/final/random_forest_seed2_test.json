@@ -1,0 +1,89 @@
+{
+  "name": "binary/final/random_forest_seed2_test",
+  "created": "2026-12-13T16:20:58+00:00",
+  "git_commit": "0bea43eaad4394853d6e1b67c15d5c2318e70cc5-dirty",
+  "metadata": {
+    "partition": "test",
+    "training": "full training partition",
+    "model": "random_forest",
+    "seed": 2,
+    "params": {
+      "n_estimators": 50,
+      "max_depth": null,
+      "seed": 42,
+      "max_features": 15,
+      "min_samples_leaf": 4,
+      "class_weight": null
+    },
+    "fit_seconds": 54.05953066702932,
+    "predict_seconds": 0.13170783303212374,
+    "best_epoch": null,
+    "validation": {
+      "accuracy": 0.9990937646193945,
+      "balanced_accuracy": 0.9986682016548547,
+      "macro_f1": 0.9983978368885649,
+      "weighted_f1": 0.9990940102010956,
+      "macro_pr_auc": 0.9998947752124339,
+      "precision": 0.9966620175204902,
+      "recall": 0.998022722992907,
+      "f1": 0.9973419061434116,
+      "pr_auc": 0.9998113377691682,
+      "roc_auc": 0.9999360207898036,
+      "false_positive_rate": 0.000686319683197412
+    },
+    "hardware": {
+      "cpu": "Apple M4",
+      "cores": 10,
+      "system": "macOS-27.2.1-arm64-arm-64bit",
+      "python": "3.12.14",
+      "numpy": "2.5.2",
+      "scikit-learn": "1.9.0"
+    }
+  },
+  "classes": [
+    "0",
+    "1"
+  ],
+  "threshold": 0.5901858529328365,
+  "summary": {
+    "accuracy": 0.9990509949849763,
+    "balanced_accuracy": 0.9986985561200951,
+    "macro_f1": 0.9983225956540714,
+    "weighted_f1": 0.9990513525287139,
+    "macro_pr_auc": 0.9998909666160372,
+    "precision": 0.9962722801741691,
+    "recall": 0.9981639858768144,
+    "f1": 0.9972172358921698,
+    "pr_auc": 0.9998068288576026,
+    "roc_auc": 0.9999293518632447,
+    "false_positive_rate": 0.0007668736366243383
+  },
+  "per_class": [
+    {
+      "class": "0",
+      "support": 310351,
+      "precision": 0.9996228604583696,
+      "recall": 0.9992331263633757,
+      "f1": 0.9994279554159731,
+      "pr_auc": 0.9999751043744717
+    },
+    {
+      "class": "1",
+      "support": 63725,
+      "precision": 0.9962722801741691,
+      "recall": 0.9981639858768144,
+      "f1": 0.9972172358921698,
+      "pr_auc": 0.9998068288576026
+    }
+  ],
+  "confusion": [
+    [
+      310113,
+      238
+    ],
+    [
+      117,
+      63608
+    ]
+  ]
+}

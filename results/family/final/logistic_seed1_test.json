@@ -1,0 +1,200 @@
+{
+  "name": "family/final/logistic_seed1_test",
+  "created": "2026-12-13T16:24:09+00:00",
+  "git_commit": "0bea43eaad4394853d6e1b67c15d5c2318e70cc5-dirty",
+  "metadata": {
+    "partition": "test",
+    "training": "full training partition",
+    "model": "logistic",
+    "seed": 1,
+    "params": {
+      "lr": 0.01,
+      "lam": 0.0,
+      "class_weight": null
+    },
+    "fit_seconds": 104.9441947080195,
+    "predict_seconds": 0.023862082976847887,
+    "best_epoch": 74,
+    "validation": {
+      "accuracy": 0.9895502238855844,
+      "balanced_accuracy": 0.9092047988750465,
+      "macro_f1": 0.8709889368271735,
+      "weighted_f1": 0.9896714457254981,
+      "macro_pr_auc": 0.8683217920126485
+    },
+    "hardware": {
+      "cpu": "Apple M4",
+      "cores": 10,
+      "system": "macOS-27.2.1-arm64-arm-64bit",
+      "python": "3.12.14",
+      "numpy": "2.5.2",
+      "scikit-learn": "1.9.0"
+    }
+  },
+  "classes": [
+    "BENIGN",
+    "Bot",
+    "Brute Force",
+    "DDoS",
+    "DoS",
+    "PortScan",
+    "Rare",
+    "Web Attack"
+  ],
+  "threshold": null,
+  "summary": {
+    "accuracy": 0.9894486681850747,
+    "balanced_accuracy": 0.8694736398875657,
+    "macro_f1": 0.842102455946462,
+    "weighted_f1": 0.9895829933110623,
+    "macro_pr_auc": 0.8288816566573567
+  },
+  "per_class": [
+    {
+      "class": "BENIGN",
+      "support": 310351,
+      "precision": 0.9961851219757053,
+      "recall": 0.9911777310206831,
+      "f1": 0.9936751181473716,
+      "pr_auc": 0.9997375736653005
+    },
+    {
+      "class": "Bot",
+      "support": 292,
+      "precision": 0.521613832853026,
+      "recall": 0.6198630136986302,
+      "f1": 0.5665101721439749,
+      "pr_auc": 0.5612578461293704
+    },
+    {
+      "class": "Brute Force",
+      "support": 1372,
+      "precision": 0.9059304703476483,
+      "recall": 0.9686588921282799,
+      "f1": 0.9362451567453328,
+      "pr_auc": 0.927477063814802
+    },
+    {
+      "class": "DDoS",
+      "support": 19199,
+      "precision": 0.9977102414654455,
+      "recall": 0.9985936767539976,
+      "f1": 0.9981517636339972,
+      "pr_auc": 0.9997244556181611
+    },
+    {
+      "class": "DoS",
+      "support": 29014,
+      "precision": 0.9253381722203893,
+      "recall": 0.9666712621493072,
+      "f1": 0.9455532330928461,
+      "pr_auc": 0.9860727128106702
+    },
+    {
+      "class": "PortScan",
+      "support": 13520,
+      "precision": 0.994911129139317,
+      "recall": 0.9977810650887574,
+      "f1": 0.996344030429484,
+      "pr_auc": 0.9962772320741048
+    },
+    {
+      "class": "Rare",
+      "support": 6,
+      "precision": 0.42857142857142855,
+      "recall": 0.5,
+      "f1": 0.46153846153846156,
+      "pr_auc": 0.34912562663003854
+    },
+    {
+      "class": "Web Attack",
+      "support": 322,
+      "precision": 0.7757255936675461,
+      "recall": 0.9130434782608695,
+      "f1": 0.8388017118402282,
+      "pr_auc": 0.8113807425164064
+    }
+  ],
+  "confusion": [
+    [
+      307613,
+      166,
+      138,
+      44,
+      2240,
+      69,
+      4,
+      77
+    ],
+    [
+      111,
+      181,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      39,
+      0,
+      1329,
+      0,
+      3,
+      0,
+      0,
+      1
+    ],
+    [
+      24,
+      0,
+      0,
+      19172,
+      3,
+      0,
+      0,
+      0
+    ],
+    [
+      963,
+      0,
+      0,
+      0,
+      28047,
+      0,
+      0,
+      4
+    ],
+    [
+      11,
+      0,
+      0,
+      0,
+      16,
+      13490,
+      0,
+      3
+    ],
+    [
+      3,
+      0,
+      0,
+      0,
+      0,
+      0,
+      3,
+      0
+    ],
+    [
+      27,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      294
+    ]
+  ]
+}

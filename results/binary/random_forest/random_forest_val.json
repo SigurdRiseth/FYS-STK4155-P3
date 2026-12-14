@@ -1,0 +1,62 @@
+{
+  "name": "binary/random_forest/random_forest_val",
+  "created": "2026-12-13T14:28:44+00:00",
+  "git_commit": "0bea43eaad4394853d6e1b67c15d5c2318e70cc5-dirty",
+  "metadata": {
+    "partition": "val",
+    "training": "tuning subsample",
+    "params": {
+      "max_features": 15,
+      "min_samples_leaf": 4,
+      "class_weight": null,
+      "n_estimators": 50
+    },
+    "fit_seconds": 4.205837541026995
+  },
+  "classes": [
+    "0",
+    "1"
+  ],
+  "threshold": 0.4272714646464647,
+  "summary": {
+    "accuracy": 0.9984682216133128,
+    "balanced_accuracy": 0.9982163860536823,
+    "macro_f1": 0.9972954556553191,
+    "weighted_f1": 0.9984696356168428,
+    "macro_pr_auc": 0.9998182471306069,
+    "precision": 0.9932053544930569,
+    "recall": 0.9978344108969933,
+    "f1": 0.9955145015460488,
+    "pr_auc": 0.9996595541804109,
+    "roc_auc": 0.9999195024763089,
+    "false_positive_rate": 0.0014016387896285175
+  },
+  "per_class": [
+    {
+      "class": "0",
+      "support": 310351,
+      "precision": 0.9995549162403968,
+      "recall": 0.9985983612103715,
+      "f1": 0.9990764097645892,
+      "pr_auc": 0.9999769400808028
+    },
+    {
+      "class": "1",
+      "support": 63724,
+      "precision": 0.9932053544930569,
+      "recall": 0.9978344108969933,
+      "f1": 0.9955145015460488,
+      "pr_auc": 0.9996595541804109
+    }
+  ],
+  "confusion": [
+    [
+      309916,
+      435
+    ],
+    [
+      138,
+      63586
+    ]
+  ]
+}

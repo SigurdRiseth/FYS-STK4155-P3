@@ -1,16 +1,24 @@
-# FYS-STK4155-P0
+# FYS-STK4155 – Project 3
 
-> Template repository for academic ML projects (FYS-STK4155 and similar).
-> Replace this description with the project's own.
+Network intrusion detection on CICIDS2017: binary (benign or attack) and attack-family classification with logistic regression and a feed-forward neural network (our own implementations) and a random forest (Scikit-Learn).
+Coursework for FYS-STK4155 at the University of Oslo (UiO).
+
+The report is [`docs/main.pdf`](docs/main.pdf).
+Much of the code is reused from [FYS-STK4155-P1](https://github.com/SigurdRiseth/FYS-STK4155-P1) and [FYS-STK4155-P2](https://github.com/SigurdRiseth/FYS-STK4155-P2).
+
+**Author:** Sigurd Riseth
 
 ## Project structure
 
+The project text asks for the code in a folder named `Code`; here it lives in `src/` (the
+Python package) and `notebooks/` (the notebooks that reproduce the results).
+
 ```
 .
-├── src/fys_stk4155_p0/   # importable package — all reusable logic lives here
+├── src/fys_stk4155_p3/   # importable package — all reusable logic lives here
 ├── tests/                # pytest test suite, mirrors src/ structure
 ├── scripts/              # thin runnable entry points (data download, experiments)
-├── notebooks/            # exploratory Jupyter notebooks (outputs stripped on commit)
+├── notebooks/            # EDA, tuning and final evaluation (outputs stripped on commit)
 ├── data/                 # raw/processed data — gitignored, see data/README.md
 ├── docs/                 # report, write-up, figures
 └── .github/workflows/    # CI: pre-commit hooks + tests on every push/PR
@@ -30,29 +38,35 @@ uv run pre-commit install  # enable git hooks (lint, format, nbstripout, mypy, g
 
 | Task | Command |
 |---|---|
-| Run tests (with coverage) | `make test` / `uv run pytest` |
-| Lint | `make lint` / `uv run ruff check .` |
-| Format | `make format` / `uv run ruff format .` |
-| Type check | `make typecheck` / `uv run mypy` |
-| Everything | `make check` |
+| Run tests (with coverage)         | `make test` |
+| Lint                              | `make lint` |
+| Format                            | `make format` |
+| Type check                        | `make typecheck` |
+| Everything                        | `make check` |
 | Run all pre-commit hooks manually | `uv run pre-commit run --all-files` |
 
 CI (`.github/workflows/ci.yml`) runs `uv sync --locked` (fails if `uv.lock`
 is out of sync with `pyproject.toml`), all pre-commit hooks, and the test
 suite on every push and pull request.
 
-## Reproducibility
+## Reproducing the results
 
-- Dependencies are pinned via `uv.lock`; always use `uv run`/`uv sync`
-  rather than an ad hoc environment.
-- Set and log random seeds explicitly wherever randomness is involved
-  (train/test splits, weight init, bootstrapping) — don't rely on global
-  state.
-- Notebooks are for exploration only; code meant to produce a reported
-  result belongs in `src/` (tested) and is invoked from a script, so the
-  result can be regenerated deterministically from a single command.
-- Raw data is never committed — `data/README.md` documents how to (re)obtain
-  it.
+1. Download the data and run `make data`, see `data/README.md`.
+2. Run the notebooks in order:
+
+   | Notebook | Writes |
+   |---|---|
+   | `01_eda.ipynb` | exploratory analysis of the data |
+   | `02_logistic.ipynb` | `results/logistic_hyperparameters.json`, `results/{task}/logistic/` |
+   | `03_ffnn.ipynb` | `results/ffnn_hyperparameters.json`, `results/{task}/ffnn/` |
+   | `04_random_forest.ipynb` | `results/random_forest_hyperparameters.json`, `results/{task}/random_forest/` |
+   | `05_final.ipynb` | test results in `results/{task}/final/`, `results/hardware.json` |
+
+   Notebooks 02–04 tune on the training and validation partitions, and 04
+   compares against the validation results of 02 and 03. Only 05 loads the
+   test partition, using the hyperparameters saved by 02–04.
+
+Figures are written to `docs/figures/` (gitignored) for the report in `docs/main.tex`.
 
 ## License
 

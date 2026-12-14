@@ -1,0 +1,86 @@
+{
+  "name": "binary/final/logistic_seed2_test",
+  "created": "2026-12-13T16:14:17+00:00",
+  "git_commit": "0bea43eaad4394853d6e1b67c15d5c2318e70cc5-dirty",
+  "metadata": {
+    "partition": "test",
+    "training": "full training partition",
+    "model": "logistic",
+    "seed": 2,
+    "params": {
+      "lr": 0.1,
+      "lam": 0.0,
+      "class_weight": null
+    },
+    "fit_seconds": 43.05859387491364,
+    "predict_seconds": 0.008773708948865533,
+    "best_epoch": 29,
+    "validation": {
+      "accuracy": 0.9748579830247945,
+      "balanced_accuracy": 0.9471993119792941,
+      "macro_f1": 0.9547691283771049,
+      "weighted_f1": 0.974642749325511,
+      "macro_pr_auc": 0.9800962926537005,
+      "precision": 0.9448511948634792,
+      "recall": 0.9052476304061264,
+      "f1": 0.924625531948997,
+      "pr_auc": 0.9619099381096458,
+      "roc_auc": 0.9920709803399104,
+      "false_positive_rate": 0.010849006447538433
+    },
+    "hardware": {
+      "cpu": "Apple M4",
+      "cores": 10,
+      "system": "macOS-27.2.1-arm64-arm-64bit",
+      "python": "3.12.14",
+      "numpy": "2.5.2",
+      "scikit-learn": "1.9.0"
+    }
+  },
+  "classes": [
+    "0",
+    "1"
+  ],
+  "threshold": 0.665443466384884,
+  "summary": {
+    "accuracy": 0.9750478512387857,
+    "balanced_accuracy": 0.9483245339321118,
+    "macro_f1": 0.9551838264646259,
+    "weighted_f1": 0.9748549888855312,
+    "macro_pr_auc": 0.9800397009012157,
+    "precision": 0.9435953480026751,
+    "recall": 0.9077912907022362,
+    "f1": 0.9253471111395483,
+    "pr_auc": 0.9617239448865588,
+    "roc_auc": 0.9922864851921502,
+    "false_positive_rate": 0.011142222838012444
+  },
+  "per_class": [
+    {
+      "class": "0",
+      "support": 310351,
+      "precision": 0.9812129718738111,
+      "recall": 0.9888577771619875,
+      "f1": 0.9850205417897034,
+      "pr_auc": 0.9983554569158727
+    },
+    {
+      "class": "1",
+      "support": 63725,
+      "precision": 0.9435953480026751,
+      "recall": 0.9077912907022362,
+      "f1": 0.9253471111395483,
+      "pr_auc": 0.9617239448865588
+    }
+  ],
+  "confusion": [
+    [
+      306893,
+      3458
+    ],
+    [
+      5876,
+      57849
+    ]
+  ]
+}
